@@ -55,7 +55,7 @@ export default function GoogleSignInButton({ onCredential }: GoogleSignInButtonP
 
   if (!CLIENT_ID) {
     return (
-      <p className="text-sm text-red-600 bg-red-50 p-3 rounded-xl">
+      <p className="rounded-2xl border-2 border-night bg-[#FFE4DE] px-4 py-3 text-sm font-semibold text-night">
         Falta configurar VITE_GOOGLE_CLIENT_ID.
       </p>
     );
@@ -63,7 +63,7 @@ export default function GoogleSignInButton({ onCredential }: GoogleSignInButtonP
 
   if (scriptError) {
     return (
-      <p className="text-sm text-red-600 bg-red-50 p-3 rounded-xl">
+      <p className="rounded-2xl border-2 border-night bg-[#FFE4DE] px-4 py-3 text-sm font-semibold text-night">
         No se pudo cargar Google. Revisá tu conexión y recargá la página.
       </p>
     );

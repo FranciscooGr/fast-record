@@ -4,7 +4,7 @@
  * Tres destinos: Inicio, Grupos y Reportes. Las acciones de cuenta
  * (cerrar sesión, resetear) viven en ProfileMenu.
  *
- * Las páginas que la usan deben dejar padding-bottom suficiente (pb-32)
+ * Las páginas que la usan deben dejar padding-bottom suficiente (clase pb-nav de index.css)
  * para que el contenido no quede tapado.
  */
 
@@ -26,7 +26,7 @@ export default function Navbar() {
       className="fixed inset-x-0 z-40 flex justify-center pointer-events-none"
       style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
     >
-      <div className="pointer-events-auto flex items-center gap-1 p-1.5 rounded-full bg-white border-2 border-night shadow-[0_10px_30px_rgba(0,0,0,0.12)]">
+      <div className="pointer-events-auto grid grid-cols-3 gap-1 p-1.5 rounded-full bg-white border-2 border-night shadow-[0_10px_30px_rgba(0,0,0,0.12)]">
         {NAV_LINKS.map(({ to, label, icon: Icon, matchEnd }) => {
           const isActive = matchEnd
             ? location.pathname === to
@@ -37,7 +37,7 @@ export default function Navbar() {
               key={to}
               to={to}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-full font-display text-xs font-bold uppercase tracking-wider transition-colors active:scale-95 ${
+              className={`flex items-center justify-center gap-1.5 w-[6.75rem] py-2.5 rounded-full font-display text-xs font-bold uppercase tracking-wider transition-colors active:scale-95 ${
                 isActive
                   ? 'bg-night text-volt'
                   : 'text-night/70 hover:text-night hover:bg-night/5'

@@ -5,6 +5,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRight, Users } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import ErrorState from '../components/ErrorState';
 import ProfileMenu from '../components/ProfileMenu';
 import NuevoGrupoForm from '../components/grupos/NuevoGrupoForm';
 import { revalidarListado, useGrupos, errorMessage, type Grupo } from '../hooks/useGrupos';
@@ -12,7 +13,7 @@ import { formatMoney } from '../lib/money';
 
 export default function Grupos() {
   const navigate = useNavigate();
-  const { data, error, isLoading } = useGrupos();
+  const { data, error, isLoading, mutate } = useGrupos();
 
   const handleCreated = (grupo: Grupo) => {
     void revalidarListado();
@@ -20,7 +21,7 @@ export default function Grupos() {
   };
 
   return (
-    <div className="min-h-screen bg-surface font-sans pb-32">
+    <div className="min-h-screen bg-surface font-sans pb-nav">
       <header
         className="bg-cobalt px-5 pb-8 rounded-b-[2rem] relative overflow-hidden"
         style={{ paddingTop: 'calc(1.25rem + env(safe-area-inset-top))' }}
@@ -50,9 +51,7 @@ export default function Grupos() {
             <div className="w-10 h-10 border-4 border-night/10 border-t-night rounded-full animate-spin" />
           </div>
         ) : error && !data ? (
-          <div className="text-red-600 bg-red-50 p-4 rounded-xl font-medium text-sm">
-            {errorMessage(error, 'No se pudieron cargar los grupos.')}
-          </div>
+          <ErrorState message={errorMessage(error, 'No se pudieron cargar los grupos.')} onRetry={() => void mutate()} />
         ) : !data || data.length === 0 ? (
           <div className="text-center py-10">
             <div className="mx-auto w-14 h-14 rounded-full bg-cobalt text-white flex items-center justify-center mb-4">

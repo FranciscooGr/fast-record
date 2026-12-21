@@ -17,3 +17,12 @@
     @apply bg-surface text-ink antialiased font-sans selection:bg-brand-200 selection:text-brand-900;
   }
 }
+
+/* Espacio inferior para que el contenido no quede bajo la navbar flotante */
+.pb-nav {
+  padding-bottom: calc(9rem + env(safe-area-inset-bottom));
+}
+/* Igual, pero con un botón flotante encima de la navbar */
+.pb-nav-fab {
+  padding-bottom: calc(13rem + env(safe-area-inset-bottom));
+}

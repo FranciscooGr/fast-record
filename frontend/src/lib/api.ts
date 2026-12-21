@@ -42,7 +42,13 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   }
 
   const url = path.startsWith('http') ? path : `${API_URL}${path}`;
-  const res = await fetch(url, { ...init, headers });
+  let res: Response;
+  try {
+    res = await fetch(url, { ...init, headers });
+  } catch {
+    // "Failed to fetch": sin red o servidor caído
+    throw new ApiError(0, 'No pudimos conectar con el servidor. Revisá tu conexión e intentá de nuevo.');
+  }
 
   if (res.status === 401) {
     logout();

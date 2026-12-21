@@ -21,6 +21,7 @@ import {
 import { useReportsData } from '../hooks/useReportsData';
 import type { CategoriaGasto } from '../hooks/useReportsData';
 import Navbar from '../components/Navbar';
+import ErrorState from '../components/ErrorState';
 import ProfileMenu from '../components/ProfileMenu';
 
 /* ═══════════════════════════════════════════════════════════════
@@ -76,7 +77,7 @@ function SectionTitle({ icon, title, subtitle }: { icon: ReactNode; title: strin
 
 function ReportsSkeleton() {
   return (
-    <div className="min-h-screen bg-surface font-sans pb-32">
+    <div className="min-h-screen bg-surface font-sans pb-nav">
       <ReportsHero>
         <div className="animate-pulse space-y-3">
           <div className="h-11 rounded-full border-2 border-night/20" />
@@ -124,12 +125,13 @@ export default function DashboardReports() {
   /* ── Error ───────────────────────────────────────────────── */
   if (isError || !reports) {
     return (
-      <div className="min-h-screen bg-surface font-sans pb-32">
+      <div className="min-h-screen bg-surface font-sans pb-nav">
         <ReportsHero />
         <div className="max-w-xl mx-auto px-5 pt-10">
-          <p className="text-sm font-semibold text-red-600" role="alert">
-            No se pudieron cargar los reportes. Verificá tu conexión e intentá de nuevo.
-          </p>
+          <ErrorState
+            message="No se pudieron cargar los reportes. Revisá tu conexión e intentá de nuevo."
+            onRetry={() => window.location.reload()}
+          />
         </div>
         <Navbar />
       </div>
@@ -161,7 +163,7 @@ export default function DashboardReports() {
   const totalGastos = categorias.reduce((sum: number, c: CategoriaGasto) => sum + c.total, 0);
 
   return (
-    <div className="min-h-screen bg-surface font-sans pb-32">
+    <div className="min-h-screen bg-surface font-sans pb-nav">
 
       {/* ══════ HERO: rango de fechas + balance neto ══════ */}
       <ReportsHero>

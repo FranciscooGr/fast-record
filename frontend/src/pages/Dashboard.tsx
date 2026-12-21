@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import useSWR from 'swr';
+import ErrorState from '../components/ErrorState';
 import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import ProfileMenu from '../components/ProfileMenu';
@@ -273,7 +274,7 @@ export default function Dashboard() {
   if (error) {
     return (
       <div className="min-h-screen bg-surface flex items-center justify-center font-sans p-6 text-center">
-        <div className="text-red-600 bg-red-50 p-4 rounded-xl font-medium">{error}</div>
+        <ErrorState message={error} onRetry={fetchDashboard} />
       </div>
     );
   }
@@ -303,7 +304,7 @@ export default function Dashboard() {
      Render
      ═══════════════════════════════════════════════════════════ */
   return (
-    <div className="min-h-screen bg-surface font-sans pb-32">
+    <div className="min-h-screen bg-surface font-sans pb-nav">
 
       {/* ══════ HERO (volt): perfil · período · balance · carga ══════ */}
       <header

@@ -8,6 +8,7 @@ import { useCallback, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, CheckCheck, PartyPopper, Plus, Settings2, Trash2, UserPlus } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import ErrorState from '../components/ErrorState';
 import Avatar from '../components/grupos/Avatar';
 import Sheet from '../components/grupos/Sheet';
 import GrupoAjustes from '../components/grupos/GrupoAjustes';
@@ -124,9 +125,11 @@ export default function GrupoDetalle() {
     const notFound = error instanceof ApiError && error.status === 404;
     return (
       <div className="min-h-screen bg-surface flex flex-col items-center justify-center gap-4 font-sans p-6 text-center">
-        <p className="text-sm font-semibold text-red-600">
-          {notFound ? 'Grupo no encontrado.' : errorMessage(error, 'No se pudo cargar el grupo.')}
-        </p>
+        <ErrorState
+          title={notFound ? 'Grupo no encontrado' : 'Algo salió mal'}
+          message={notFound ? 'Puede que se haya borrado o que no sea tuyo.' : errorMessage(error, 'No se pudo cargar el grupo.')}
+          onRetry={notFound ? undefined : () => void mutate()}
+        />
         <Link to="/grupos" className="font-display text-sm font-bold uppercase tracking-wider text-cobalt underline">
           Volver a grupos
         </Link>
@@ -158,7 +161,7 @@ export default function GrupoDetalle() {
   const maxAbsBalance = Math.max(1, ...resumen.miembros.map((m) => Math.abs(m.balance)));
 
   return (
-    <div className="min-h-screen bg-surface font-sans pb-36">
+    <div className="min-h-screen bg-surface font-sans pb-nav-fab">
       {/* ══════ HERO COBALT ══════ */}
       <header
         className="bg-cobalt text-white px-5 pb-6 rounded-b-[2rem] relative overflow-hidden"
