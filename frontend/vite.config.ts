@@ -8,7 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['logo.png', 'apple-touch-icon.png'],
+      includeAssets: ['logo.svg', 'logo.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'FastRecord',
         short_name: 'FastRecord',
