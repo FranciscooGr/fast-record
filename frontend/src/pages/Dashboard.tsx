@@ -1,9 +1,10 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import useSWR from 'swr';
 import ErrorState from '../components/ErrorState';
-import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, Trash2 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import ProfileMenu from '../components/ProfileMenu';
+import ConfirmDialog from '../components/grupos/ConfirmDialog';
 import PeriodSelector, { type Periodo } from '../components/PeriodSelector';
 import QuickEntryInput from '../components/QuickEntryInput';
 import { apiFetch, ApiError, WS_URL, swrFetcher } from '../lib/api';
@@ -231,14 +232,37 @@ export default function Dashboard() {
     setFechaReferencia(new Date());
   };
 
-  const handleResetData = async () => {
-    if (!window.confirm('¿ESTÁS SEGURO? Esta acción borrará todo tu historial financiero y no se puede deshacer.')) return;
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [aBorrar, setABorrar] = useState<Movement | null>(null);
+  const [borrando, setBorrando] = useState(false);
+  const [accionError, setAccionError] = useState<string | null>(null);
 
+  const handleResetData = async () => {
+    setBorrando(true);
+    setAccionError(null);
     try {
       await apiFetch('/api/v1/movimientos/reset', { method: 'DELETE' });
       fetchDashboard();
     } catch {
-      alert('No se pudo resetear la cuenta. Intentá de nuevo.');
+      setAccionError('No se pudo resetear el balance. Intentá de nuevo.');
+    } finally {
+      setBorrando(false);
+      setConfirmReset(false);
+    }
+  };
+
+  const handleDeleteMovement = async () => {
+    if (!aBorrar) return;
+    setBorrando(true);
+    setAccionError(null);
+    try {
+      await apiFetch(`/api/v1/movimientos/${aBorrar.id}`, { method: 'DELETE' });
+      fetchDashboard();
+    } catch {
+      setAccionError('No se pudo borrar el movimiento. Intentá de nuevo.');
+    } finally {
+      setBorrando(false);
+      setABorrar(null);
     }
   };
 
@@ -313,7 +337,7 @@ export default function Dashboard() {
       >
         <div className="max-w-xl mx-auto">
           <div className="flex justify-end mb-6">
-            <ProfileMenu onResetAccount={handleResetData} />
+            <ProfileMenu onResetAccount={() => setConfirmReset(true)} />
           </div>
 
           {/* 1. Selector temporal unificado */}
@@ -465,9 +489,14 @@ export default function Dashboard() {
         {/* ══════ ACTIVIDAD RECIENTE ════════════════════════════ */}
         <section className="pt-8 border-t border-night/10">
           <h2 className="font-display text-xl font-bold text-night mb-4">Actividad reciente</h2>
+          {accionError && (
+            <p role="alert" className="mb-3 rounded-2xl border-2 border-night bg-[#FFE4DE] px-4 py-3 text-sm font-semibold text-night">
+              {accionError}
+            </p>
+          )}
           <ul className="divide-y divide-night/10">
             {movimientos_recientes.map((tx) => (
-              <li key={tx.id} className="grid grid-cols-[auto_1fr_auto] gap-x-3 items-center py-3">
+              <li key={tx.id} className="grid grid-cols-[auto_1fr_auto_auto] gap-x-3 items-center py-3">
                 <span
                   className={`w-9 h-9 rounded-full flex items-center justify-center ${
                     tx.tipo === 'INGRESO' ? 'bg-volt text-night' : 'bg-night/5 text-night'
@@ -484,6 +513,14 @@ export default function Dashboard() {
                 <span className="text-sm font-bold whitespace-nowrap tabular-nums text-night">
                   {tx.tipo === 'INGRESO' ? '+' : '-'}{formatCurrency(Math.abs(tx.amount))}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setABorrar(tx)}
+                  aria-label={`Borrar ${tx.name}`}
+                  className="w-9 h-9 -mr-2 rounded-full flex items-center justify-center text-ink-muted hover:text-red-600 hover:bg-red-50 active:scale-95"
+                >
+                  <Trash2 size={16} />
+                </button>
               </li>
             ))}
             {movimientos_recientes.length === 0 && (
@@ -492,6 +529,25 @@ export default function Dashboard() {
           </ul>
         </section>
       </main>
+
+      <ConfirmDialog
+        open={aBorrar !== null}
+        title="Borrar movimiento"
+        message={aBorrar ? `Se borrará "${aBorrar.name}" (${formatCurrency(Math.abs(aBorrar.amount))}). No se puede deshacer.` : ''}
+        confirmLabel="Borrar"
+        busy={borrando}
+        onConfirm={handleDeleteMovement}
+        onCancel={() => setABorrar(null)}
+      />
+      <ConfirmDialog
+        open={confirmReset}
+        title="Resetear balance"
+        message="Se borrarán todos tus movimientos y el balance vuelve a $0. Los grupos no se tocan. No se puede deshacer."
+        confirmLabel="Resetear"
+        busy={borrando}
+        onConfirm={handleResetData}
+        onCancel={() => setConfirmReset(false)}
+      />
 
       <Navbar />
     </div>
