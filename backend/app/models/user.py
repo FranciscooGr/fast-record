@@ -26,9 +26,15 @@ class User(Base):
         String(8), unique=True, index=True, nullable=True, default=_generate_public_id
     )
     nombre: Mapped[str] = mapped_column(String(100), nullable=False)
-    apellido: Mapped[str] = mapped_column(String(100), nullable=False)
-    telefono: Mapped[str] = mapped_column(
-        String(20), unique=True, index=True, nullable=False
+    apellido: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    telefono: Mapped[str | None] = mapped_column(
+        String(20), unique=True, index=True, nullable=True
+    )
+    email: Mapped[str | None] = mapped_column(
+        String(255), unique=True, index=True, nullable=True
+    )
+    google_sub: Mapped[str | None] = mapped_column(
+        String(255), unique=True, index=True, nullable=True
     )
     moneda_principal: Mapped[str] = mapped_column(
         String(10), nullable=False, server_default="ARS"
@@ -40,4 +46,4 @@ class User(Base):
     )
 
     def __repr__(self) -> str:
-        return f"<User id={self.id} telefono={self.telefono}>"
+        return f"<User id={self.id}>"

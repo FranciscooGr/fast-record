@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.movement import Movement, TipoMovimiento
 from app.api.v1.websockets import manager
+from app.services.nlp_service import analyze_hybrid_message
 
 logger = logging.getLogger(__name__)
 
@@ -380,3 +381,59 @@ async def actualizar_movimiento(
     await manager.broadcast(usuario_id, "update_dashboard")
 
     return movement
+
+
+# ── Web quick entry (free text → movement) ──────────────────────
+
+class MovimientoNoInterpretable(Exception):
+    """Raised when a free-text entry can't be turned into INGRESO/EGRESO."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+_MSG_NO_INTERPRETABLE = (
+    "No pude interpretar el movimiento. Probá con algo como "
+    "'café 2000' o 'cobré 5000 sueldo'."
+)
+_MSG_SOLO_INGRESO_EGRESO = (
+    "Desde la app por ahora solo se pueden registrar ingresos y gastos."
+)
+
+
+async def crear_movimiento_desde_texto(
+    usuario_id: int,
+    texto: str,
+    db: AsyncSession,
+) -> Movement:
+    """
+    Interpret ``texto`` with the hybrid NLP and persist it as a movement.
+
+    Only INGRESO / EGRESO with ``monto > 0`` are accepted; anything else
+    (CANCELAR, balance queries, unknown) raises ``MovimientoNoInterpretable``
+    without side effects.
+    """
+    data = await analyze_hybrid_message(texto)
+    tipo = data.get("tipo")
+
+    if tipo not in (TipoMovimiento.INGRESO.value, TipoMovimiento.EGRESO.value):
+        if tipo in (None, "DESCONOCIDO"):
+            raise MovimientoNoInterpretable(_MSG_NO_INTERPRETABLE)
+        raise MovimientoNoInterpretable(_MSG_SOLO_INGRESO_EGRESO)
+
+    try:
+        monto = float(data.get("monto") or 0)
+    except (TypeError, ValueError):
+        monto = 0.0
+    if monto <= 0:
+        raise MovimientoNoInterpretable(_MSG_NO_INTERPRETABLE)
+
+    return await crear_movimiento(
+        usuario_id=usuario_id,
+        tipo=tipo,
+        monto=monto,
+        categoria=(data.get("categoria") or "otros")[:100],
+        nota=(data.get("nota") or "")[:500],
+        db=db,
+    )

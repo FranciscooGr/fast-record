@@ -1,5 +1,4 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { useParams } from 'react-router-dom';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import {
   Wallet,
@@ -11,6 +10,9 @@ import {
   Trophy,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import QuickEntryInput from '../components/QuickEntryInput';
+import { apiFetch, ApiError, WS_URL } from '../lib/api';
+import { getToken, logout } from '../lib/auth';
 
 /* ═══════════════════════════════════════════════════════════════
    Types
@@ -137,8 +139,6 @@ function getPeriodLabel(periodo: Periodo, ref: Date): string {
    Component
    ═══════════════════════════════════════════════════════════════ */
 export default function Dashboard() {
-  const { publicId } = useParams<{ publicId: string }>();
-
   // ── Estados ──────────────────────────────────────────────────
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -151,29 +151,19 @@ export default function Dashboard() {
 
   // ── Fetch dashboard data ────────────────────────────────────
   const fetchDashboard = useCallback(async () => {
-    if (!publicId) return;
-
     setLoading(true);
     setError(null);
 
     const [startDate, endDate] = getDateRange(periodo, fechaReferencia);
 
     try {
-      const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
-      const res = await fetch(
-        `${API_URL}/api/v1/dashboard/summary?public_id=${publicId}&start_date=${startDate}&end_date=${endDate}`
+      const res = await apiFetch(
+        `/api/v1/dashboard/summary?start_date=${startDate}&end_date=${endDate}`
       );
-
-      if (res.status === 404) {
-        setError('Usuario no encontrado.');
-        return;
-      }
-
-      if (!res.ok) throw new Error('Error fetching dashboard data');
-
       const json = await res.json();
       setData(json);
     } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) return;
       if (err instanceof Error) {
         setError(err.message || 'Ocurrió un error al cargar.');
       } else {
@@ -182,7 +172,7 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  }, [publicId, periodo, fechaReferencia]);
+  }, [periodo, fechaReferencia]);
 
   useEffect(() => {
     fetchDashboard();
@@ -192,12 +182,12 @@ export default function Dashboard() {
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    if (!publicId) return;
+    const token = getToken();
+    if (!token) return;
 
-    const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
-    const WS_URL = API_URL.replace(/^http/, "ws");
-
-    const ws = new WebSocket(`${WS_URL}/api/v1/dashboard/ws/${publicId}`);
+    const ws = new WebSocket(
+      `${WS_URL}/api/v1/dashboard/ws?token=${encodeURIComponent(token)}`
+    );
     wsRef.current = ws;
 
     ws.onmessage = (event) => {
@@ -206,15 +196,20 @@ export default function Dashboard() {
       }
     };
 
+    ws.onclose = (event) => {
+      if (event.code === 4401) logout();
+    };
+
     ws.onerror = () => {
       // Non-critical
     };
 
     return () => {
+      ws.onclose = null;
       ws.close();
       wsRef.current = null;
     };
-  }, [publicId, fetchDashboard]);
+  }, [fetchDashboard]);
 
   // ── Handlers ────────────────────────────────────────────────
   const isAtPresent = (() => {
@@ -245,17 +240,11 @@ export default function Dashboard() {
 
   const handleResetData = async () => {
     if (!window.confirm('¿ESTÁS SEGURO? Esta acción borrará todo tu historial financiero y no se puede deshacer.')) return;
-    if (!publicId) return;
 
     try {
-      const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
-      const res = await fetch(`${API_URL}/api/v1/movimientos/reset?public_id=${publicId}`, {
-        method: 'DELETE',
-      });
-
-      if (!res.ok) throw new Error('Error al resetear la cuenta');
+      await apiFetch('/api/v1/movimientos/reset', { method: 'DELETE' });
       fetchDashboard();
-    } catch (err) {
+    } catch {
       alert('No se pudo resetear la cuenta. Intentá de nuevo.');
     }
   };
@@ -351,6 +340,9 @@ export default function Dashboard() {
       </div>
 
       <main className="px-5 space-y-6">
+
+        {/* ══════ QUICK ENTRY ════════════════════════════════════ */}
+        <QuickEntryInput onCreated={fetchDashboard} />
 
         {/* ══════ PERIOD FILTER ══════════════════════════════════ */}
         <section id="period-filter" className="bg-white rounded-[2rem] p-5 shadow-card border border-brand-50/50">
