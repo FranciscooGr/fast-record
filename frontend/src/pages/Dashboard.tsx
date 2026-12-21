@@ -1,6 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import useSWR from 'swr';
-import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import ProfileMenu from '../components/ProfileMenu';
@@ -46,17 +45,19 @@ interface DashboardData {
 
 
 /* ═══════════════════════════════════════════════════════════════
-   Colores del gráfico de torta — tomados de tailwind.config.js
+   Paleta de categorías — sistema volt/night (alternando claro/oscuro
+   para que segmentos vecinos siempre contrasten)
    ═══════════════════════════════════════════════════════════════ */
-const CHART_COLORS = [
-  '#1e6e1e', // chart-1 → Verde base
-  '#1d4ed8', // chart-2 → Azul profundo
-  '#b91c1c', // chart-3 → Rojo carmín
-  '#b45309', // chart-4 → Naranja oscuro
-  '#6d28d9', // chart-5 → Violeta profundo
-  '#0f766e', // chart-6 → Verde azulado
-  '#be185d', // chart-7 → Magenta
+const CATEGORY_COLORS = [
+  '#141414', // night
+  '#DFF52A', // volt
+  '#6B6B6B', // gris medio
+  '#C8DD12', // volt deep
+  '#3A3A3A', // night soft
+  '#EEF98F', // volt soft
+  '#A3A3A3', // gris claro
 ];
+const catColor = (idx: number) => CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
 
 /* ═══════════════════════════════════════════════════════════════
    Date helpers
@@ -350,87 +351,99 @@ export default function Dashboard() {
           <h2 className="font-display text-xl font-bold text-night">Distribución de gastos</h2>
           <p className="text-xs font-medium text-ink-muted mb-6">Por categoría en el período</p>
 
-          {gastos_por_categoria.length > 0 ? (
-            <>
-              <div className="h-56 relative">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={gastos_por_categoria}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius="68%"
-                      outerRadius="95%"
-                      paddingAngle={3}
-                      stroke="none"
-                      dataKey="value"
-                      cornerRadius={4}
-                    >
-                      {gastos_por_categoria.map((_entry, index) => (
-                        <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                      ))}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="font-display text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-                    Gastado
-                  </span>
-                  <span className="font-display text-lg font-bold text-night tracking-tight">
-                    {formatCurrency(gastos_por_categoria.reduce((acc, c) => acc + c.value, 0))}
-                  </span>
-                </div>
-              </div>
+          {gastos_por_categoria.length > 0 ? (() => {
+            const totalGastado = gastos_por_categoria.reduce((acc, c) => acc + c.value, 0);
+            const ranked = gastos_por_categoria
+              .map((c, idx) => ({ ...c, color: catColor(idx) }))
+              .sort((x, y) => y.value - x.value);
+            const maxValue = ranked[0]?.value ?? 0;
+            return (
+              <>
+                {/* Total gastado */}
+                <p className="font-display text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                  Total gastado
+                </p>
+                <p className="font-display text-4xl font-bold text-night tracking-tight leading-none mt-1">
+                  {formatCurrency(totalGastado)}
+                </p>
 
-              <ul className="mt-6 divide-y divide-night/10">
-                {gastos_por_categoria.map((item, idx) => (
-                  <li key={idx} className="flex items-center gap-3 py-3">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                      style={{ backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
+                {/* Barra apilada: una pastilla dividida por categoría */}
+                <div
+                  className="mt-5 flex h-5 w-full overflow-hidden rounded-full border-2 border-night bg-white"
+                  role="img"
+                  aria-label="Distribución de gastos por categoría"
+                >
+                  {ranked.map((c) => (
+                    <div
+                      key={c.name}
+                      className="h-full border-r-2 border-night last:border-r-0"
+                      style={{
+                        width: `${totalGastado > 0 ? (c.value / totalGastado) * 100 : 0}%`,
+                        backgroundColor: c.color,
+                      }}
                     />
-                    <span className="flex-1 text-sm font-medium text-night">{item.name}</span>
-                    <span className="text-sm font-bold text-night tabular-nums">
-                      {formatCurrency(item.value)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
+                  ))}
+                </div>
+
+                {/* Ranking por categoría */}
+                <ul className="mt-6 divide-y divide-night/10">
+                  {ranked.map((c, i) => {
+                    const share = totalGastado > 0 ? (c.value / totalGastado) * 100 : 0;
+                    const barPct = maxValue > 0 ? (c.value / maxValue) * 100 : 0;
+                    return (
+                      <li key={c.name} className="py-3">
+                        <div className="flex items-center gap-3">
+                          <span
+                            className="w-6 h-6 rounded-full border-2 border-night flex items-center justify-center font-display text-[11px] font-bold flex-shrink-0"
+                            style={{
+                              backgroundColor: c.color,
+                              color: ['#141414', '#3A3A3A', '#6B6B6B'].includes(c.color) ? '#DFF52A' : '#141414',
+                            }}
+                          >
+                            {i + 1}
+                          </span>
+                          <span className="flex-1 min-w-0 text-sm font-semibold text-night truncate">{c.name}</span>
+                          <span className="text-xs font-semibold text-ink-muted tabular-nums">{share.toFixed(1)}%</span>
+                          <span className="text-sm font-bold text-night tabular-nums whitespace-nowrap">
+                            {formatCurrency(c.value)}
+                          </span>
+                        </div>
+                        <div className="mt-2 ml-9 h-1.5 rounded-full bg-night/5 overflow-hidden">
+                          <div className="h-full rounded-full bg-night" style={{ width: `${barPct}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            );
+          })() : (
             <p className="text-sm text-ink-muted py-6">No hay gastos en este período.</p>
           )}
 
-          {/* Mayores gastos */}
+          {/* Mayor gasto por categoría */}
           {mayor_gasto_por_categoria.length > 0 && (
             <div id="top-expenses" className="mt-8">
               <h3 className="font-display text-xs font-bold uppercase tracking-wider text-ink-muted mb-3">
                 Mayor gasto por categoría
               </h3>
               <ul className="divide-y divide-night/10">
-                {mayor_gasto_por_categoria
-                  .sort((a, b) => b.monto - a.monto)
-                  .map((item) => {
-                    const catIndex = gastos_por_categoria.findIndex((c) => c.name === item.categoria);
-                    const catColor = catIndex !== -1 ? CHART_COLORS[catIndex % CHART_COLORS.length] : '#9aaa9a';
-                    return (
-                      <li key={item.categoria} className="flex items-center gap-3 py-3">
-                        <span
-                          className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
-                          style={{ backgroundColor: `${catColor}1A`, color: catColor }}
-                        >
-                          <ArrowDownRight size={16} strokeWidth={2.5} />
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-night truncate">{item.categoria}</p>
-                          <p className="text-xs text-ink-muted truncate">{item.nota}</p>
-                        </div>
-                        <span className="text-sm font-bold text-night tabular-nums whitespace-nowrap">
-                          {formatCurrency(item.monto)}
-                        </span>
-                      </li>
-                    );
-                  })}
+                {[...mayor_gasto_por_categoria]
+                  .sort((x, y) => y.monto - x.monto)
+                  .map((item) => (
+                    <li key={item.categoria} className="flex items-center gap-3 py-3">
+                      <span className="w-8 h-8 rounded-full bg-volt text-night flex items-center justify-center flex-shrink-0">
+                        <ArrowUpRight size={16} strokeWidth={2.5} />
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-night truncate">{item.categoria}</p>
+                        <p className="text-xs text-ink-muted truncate">{item.nota}</p>
+                      </div>
+                      <span className="text-sm font-bold text-night tabular-nums whitespace-nowrap">
+                        {formatCurrency(item.monto)}
+                      </span>
+                    </li>
+                  ))}
               </ul>
             </div>
           )}
