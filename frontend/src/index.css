@@ -3,7 +3,17 @@
 @tailwind utilities;
 
 @layer base {
+  /* Al "tirar" la pantalla más allá del borde (overscroll/rebote), que no se
+     vea blanco: se desactiva el rebote donde el navegador lo permite y el
+     lienzo de fondo queda en volt, igual que el header. */
+  html {
+    background-color: #DFF52A;
+    overscroll-behavior-y: none;
+  }
   body {
+    overscroll-behavior-y: none;
+    min-height: 100vh;
+    min-height: 100dvh;
     @apply bg-surface text-ink antialiased font-sans selection:bg-brand-200 selection:text-brand-900;
   }
 }
