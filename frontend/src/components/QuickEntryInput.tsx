@@ -68,7 +68,7 @@ export default function QuickEntryInput({ onCreated }: QuickEntryInputProps) {
         </button>
       </div>
       {error && (
-        <p className="text-xs font-medium text-red-400 mt-2 px-1" role="alert">
+        <p className="mt-3 rounded-2xl bg-[#FFE4DE] px-4 py-3 text-sm font-semibold text-night" role="alert">
           {error}
         </p>
       )}

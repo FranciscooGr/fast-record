@@ -75,7 +75,7 @@ export default function Login() {
         <GoogleSignInButton onCredential={handleCredential} />
         {loading && <p className="text-sm text-white/70">Ingresando…</p>}
         {error && (
-          <p className="text-sm text-red-300 w-full" role="alert">
+          <p className="w-full rounded-2xl border-2 border-night bg-[#FFE4DE] px-4 py-3 text-sm font-semibold text-night" role="alert">
             {error}
           </p>
         )}
