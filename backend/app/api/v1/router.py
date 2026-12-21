@@ -33,3 +33,7 @@ api_router.include_router(movimientos_router)
 from app.api.v1.endpoints.informes import router as informes_router
 api_router.include_router(informes_router)
 
+
+# ── Grupos de gastos compartidos ───────────────────────────
+from app.api.v1.endpoints.grupos import router as grupos_router
+api_router.include_router(grupos_router)

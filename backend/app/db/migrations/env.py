@@ -22,6 +22,13 @@ from app.db.session import Base
 # ── Import ALL models so metadata is populated ──────────────
 from app.models.user import User  # noqa: F401
 from app.models.movement import Movement  # noqa: F401
+from app.models.grupo import (  # noqa: F401
+    GastoCompartido,
+    GastoParticipante,
+    Grupo,
+    GrupoMiembro,
+    GrupoPago,
+)
 
 
 

@@ -49,14 +49,22 @@ interface DashboardData {
    para que segmentos vecinos siempre contrasten)
    ═══════════════════════════════════════════════════════════════ */
 const CATEGORY_COLORS = [
-  '#141414', // night
+  '#3B37D4', // cobalt
   '#DFF52A', // volt
-  '#6B6B6B', // gris medio
-  '#C8DD12', // volt deep
-  '#3A3A3A', // night soft
-  '#EEF98F', // volt soft
-  '#A3A3A3', // gris claro
+  '#FF6B4A', // coral
+  '#141414', // night
+  '#2EC4A6', // menta
+  '#FF8FC7', // rosa
+  '#F5A524', // ámbar
+  '#8B7CF6', // lavanda
+  '#6B6B6B', // gris
 ];
+/** Texto legible sobre el color de la categoría (claro u oscuro según luminancia). */
+const textOn = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? '#141414' : '#FFFFFF';
+};
 const catColor = (idx: number) => CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
 
 /* ═══════════════════════════════════════════════════════════════
@@ -281,7 +289,7 @@ export default function Dashboard() {
     periodo: { start_date: '', end_date: '' },
   };
 
-  const { saldo_historico_global, saldo_periodo, gastos_por_categoria, mayor_gasto_por_categoria, movimientos_recientes } = safeData;
+  const { saldo_historico_global, ingresos_totales, egresos_totales, gastos_por_categoria, mayor_gasto_por_categoria, movimientos_recientes } = safeData;
 
   const formatParts = (val: number) => {
     const full = formatCurrency(val);
@@ -333,10 +341,10 @@ export default function Dashboard() {
               <span className="text-2xl mt-1.5 mr-0.5 text-night/50">$</span>
               <span className="text-6xl">{balance.digits}</span>
             </h1>
-            <p className="mt-3 text-sm font-medium text-night/70">
-              Saldo del período:{' '}
-              <span className="font-bold text-night">{formatCurrency(saldo_periodo)}</span>
-            </p>
+            <div className="flex items-center gap-4 mt-3 text-sm font-bold text-night">
+              <span>+{formatCurrency(ingresos_totales)}</span>
+              <span className="text-night/60">-{formatCurrency(egresos_totales)}</span>
+            </div>
           </div>
 
           {/* 3. Cargar gasto */}
@@ -397,7 +405,7 @@ export default function Dashboard() {
                             className="w-6 h-6 rounded-full border-2 border-night flex items-center justify-center font-display text-[11px] font-bold flex-shrink-0"
                             style={{
                               backgroundColor: c.color,
-                              color: ['#141414', '#3A3A3A', '#6B6B6B'].includes(c.color) ? '#DFF52A' : '#141414',
+                              color: textOn(c.color),
                             }}
                           >
                             {i + 1}
@@ -409,7 +417,7 @@ export default function Dashboard() {
                           </span>
                         </div>
                         <div className="mt-2 ml-9 h-1.5 rounded-full bg-night/5 overflow-hidden">
-                          <div className="h-full rounded-full bg-night" style={{ width: `${barPct}%` }} />
+                          <div className="h-full rounded-full" style={{ width: `${barPct}%`, backgroundColor: c.color }} />
                         </div>
                       </li>
                     );
@@ -430,20 +438,24 @@ export default function Dashboard() {
               <ul className="divide-y divide-night/10">
                 {[...mayor_gasto_por_categoria]
                   .sort((x, y) => y.monto - x.monto)
-                  .map((item) => (
-                    <li key={item.categoria} className="flex items-center gap-3 py-3">
-                      <span className="w-8 h-8 rounded-full bg-volt text-night flex items-center justify-center flex-shrink-0">
-                        <ArrowUpRight size={16} strokeWidth={2.5} />
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-night truncate">{item.categoria}</p>
-                        <p className="text-xs text-ink-muted truncate">{item.nota}</p>
-                      </div>
-                      <span className="text-sm font-bold text-night tabular-nums whitespace-nowrap">
-                        {formatCurrency(item.monto)}
-                      </span>
-                    </li>
-                  ))}
+                  .map((item) => {
+                    const i = gastos_por_categoria.findIndex((c) => c.name === item.categoria);
+                    const color = i >= 0 ? catColor(i) : '#6B6B6B';
+                    return (
+                      <li key={item.categoria} className="flex items-center gap-3 py-3">
+                        <span
+                          className="w-8 h-8 rounded-full border-2 border-night flex items-center justify-center flex-shrink-0"
+                          style={{ backgroundColor: color, color: textOn(color) }}
+                        >
+                          <ArrowUpRight size={16} strokeWidth={2.5} />
+                        </span>
+                        <p className="flex-1 min-w-0 text-sm font-semibold text-night truncate">{item.categoria}</p>
+                        <span className="text-sm font-bold text-night tabular-nums whitespace-nowrap">
+                          {formatCurrency(item.monto)}
+                        </span>
+                      </li>
+                    );
+                  })}
               </ul>
             </div>
           )}

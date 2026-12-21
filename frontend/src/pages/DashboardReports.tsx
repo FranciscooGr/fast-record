@@ -172,7 +172,7 @@ export default function DashboardReports() {
             type="date"
             value={startDate ?? ''}
             onChange={(e) => setStartDate(e.target.value || null)}
-            className="bg-transparent text-xs font-bold text-night outline-none min-w-0 flex-1 cursor-pointer"
+            className="bg-transparent text-base sm:text-xs font-bold text-night outline-none min-w-0 flex-1 cursor-pointer"
             aria-label="Fecha de inicio del informe"
           />
           <span className="text-xs text-night/50 select-none">—</span>
@@ -181,7 +181,7 @@ export default function DashboardReports() {
             type="date"
             value={endDate ?? ''}
             onChange={(e) => setEndDate(e.target.value || null)}
-            className="bg-transparent text-xs font-bold text-night outline-none min-w-0 flex-1 cursor-pointer"
+            className="bg-transparent text-base sm:text-xs font-bold text-night outline-none min-w-0 flex-1 cursor-pointer"
             aria-label="Fecha de fin del informe"
           />
         </div>

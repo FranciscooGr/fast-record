@@ -55,7 +55,7 @@ export default function QuickEntryInput({ onCreated }: QuickEntryInputProps) {
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
           placeholder="Ej: café 2000 o cobré 5000 sueldo"
-          className="flex-1 min-w-0 px-4 py-3.5 text-sm rounded-xl bg-night-soft text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-volt"
+          className="flex-1 min-w-0 px-4 py-3 text-base rounded-xl bg-night-soft text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-volt"
           aria-label="Registrar movimiento"
         />
         <button

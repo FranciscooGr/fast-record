@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import DashboardReports from './pages/DashboardReports';
+import Grupos from './pages/Grupos';
+import GrupoDetalle from './pages/GrupoDetalle';
 import RequireAuth from './components/RequireAuth';
 
 export default function App() {
@@ -22,6 +24,22 @@ export default function App() {
           element={
             <RequireAuth>
               <DashboardReports />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/grupos"
+          element={
+            <RequireAuth>
+              <Grupos />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/grupos/:id"
+          element={
+            <RequireAuth>
+              <GrupoDetalle />
             </RequireAuth>
           }
         />
