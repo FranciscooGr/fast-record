@@ -1,10 +1,11 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import useSWR from 'swr';
 import ErrorState from '../components/ErrorState';
-import { ArrowUpRight, ArrowDownRight, Trash2 } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import ProfileMenu from '../components/ProfileMenu';
 import ConfirmDialog from '../components/grupos/ConfirmDialog';
+import SwipeToDelete from '../components/SwipeToDelete';
 import PeriodSelector, { type Periodo } from '../components/PeriodSelector';
 import QuickEntryInput from '../components/QuickEntryInput';
 import { apiFetch, ApiError, WS_URL, swrFetcher } from '../lib/api';
@@ -143,6 +144,14 @@ function getPeriodLabel(periodo: Periodo, ref: Date): string {
 /* ═══════════════════════════════════════════════════════════════
    Component
    ═══════════════════════════════════════════════════════════════ */
+/**
+ * El texto rápido guarda notas automáticas tipo "Ingreso 190000.0 de Sueldo" o
+ * "Gasto 5000.0 en Ropa", que repiten el monto. En ese caso mostramos la categoría.
+ */
+const AUTO_NOTA = /^(ingreso|gasto)\s+-?[\d.,]+(\s+(en|de)\s+.*)?$/i;
+const tituloMovimiento = (tx: { name: string; category: string; tipo: string }) =>
+  AUTO_NOTA.test(tx.name.trim()) ? tx.category || (tx.tipo === 'INGRESO' ? 'Ingreso' : 'Gasto') : tx.name;
+
 export default function Dashboard() {
   // ── Estados ──────────────────────────────────────────────────
   const [periodo, setPeriodo] = useState<Periodo>('month');
@@ -233,7 +242,10 @@ export default function Dashboard() {
   };
 
   const [confirmReset, setConfirmReset] = useState(false);
-  const [aBorrar, setABorrar] = useState<Movement | null>(null);
+  // Borrado con "Deshacer": se oculta al instante y se borra en el servidor a los 4 s.
+  const [ocultos, setOcultos] = useState<Set<number>>(new Set());
+  const [pendiente, setPendiente] = useState<Movement | null>(null);
+  const timerRef = useRef<number | null>(null);
   const [borrando, setBorrando] = useState(false);
   const [accionError, setAccionError] = useState<string | null>(null);
 
@@ -251,20 +263,53 @@ export default function Dashboard() {
     }
   };
 
-  const handleDeleteMovement = async () => {
-    if (!aBorrar) return;
-    setBorrando(true);
+  const confirmarBorrado = useCallback(
+    async (tx: Movement) => {
+      try {
+        await apiFetch(`/api/v1/movimientos/${tx.id}`, { method: 'DELETE' });
+        fetchDashboard();
+      } catch {
+        setOcultos((prev) => {
+          const next = new Set(prev);
+          next.delete(tx.id);
+          return next;
+        });
+        setAccionError('No se pudo borrar el movimiento. Intentá de nuevo.');
+      }
+    },
+    [fetchDashboard],
+  );
+
+  const handleSwipeDelete = (tx: Movement) => {
     setAccionError(null);
-    try {
-      await apiFetch(`/api/v1/movimientos/${aBorrar.id}`, { method: 'DELETE' });
-      fetchDashboard();
-    } catch {
-      setAccionError('No se pudo borrar el movimiento. Intentá de nuevo.');
-    } finally {
-      setBorrando(false);
-      setABorrar(null);
+    // si había otro pendiente, se confirma ya
+    if (timerRef.current !== null && pendiente) {
+      window.clearTimeout(timerRef.current);
+      void confirmarBorrado(pendiente);
     }
+    setOcultos((prev) => new Set(prev).add(tx.id));
+    setPendiente(tx);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      setPendiente(null);
+      void confirmarBorrado(tx);
+    }, 4000);
   };
+
+  const deshacerBorrado = () => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = null;
+    if (pendiente) {
+      const id = pendiente.id;
+      setOcultos((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
+    setPendiente(null);
+  };
+
 
 
 
@@ -488,15 +533,18 @@ export default function Dashboard() {
 
         {/* ══════ ACTIVIDAD RECIENTE ════════════════════════════ */}
         <section className="pt-8 border-t border-night/10">
-          <h2 className="font-display text-xl font-bold text-night mb-4">Actividad reciente</h2>
+          <h2 className="font-display text-xl font-bold text-night mb-1">Actividad reciente</h2>
+          <p className="text-xs text-ink-muted mb-4">Deslizá un movimiento a la izquierda para borrarlo.</p>
           {accionError && (
             <p role="alert" className="mb-3 rounded-2xl border-2 border-night bg-[#FFE4DE] px-4 py-3 text-sm font-semibold text-night">
               {accionError}
             </p>
           )}
           <ul className="divide-y divide-night/10">
-            {movimientos_recientes.map((tx) => (
-              <li key={tx.id} className="grid grid-cols-[auto_1fr_auto_auto] gap-x-3 items-center py-3">
+            {movimientos_recientes.filter((tx) => !ocultos.has(tx.id)).map((tx) => (
+              <li key={tx.id}>
+               <SwipeToDelete onDelete={() => handleSwipeDelete(tx)}>
+               <div className="grid grid-cols-[auto_1fr_auto] gap-x-3 items-center py-3">
                 <span
                   className={`w-9 h-9 rounded-full flex items-center justify-center ${
                     tx.tipo === 'INGRESO' ? 'bg-volt text-night' : 'bg-night/5 text-night'
@@ -507,20 +555,17 @@ export default function Dashboard() {
                     : <ArrowUpRight size={16} strokeWidth={2.5} />}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-night line-clamp-1">{tx.name}</p>
-                  <p className="text-xs text-ink-muted truncate">{tx.category} · {formatTimeAgo(tx.fecha)}</p>
+                  <p className="text-sm font-semibold text-night line-clamp-1">{tituloMovimiento(tx)}</p>
+                  <p className="text-xs text-ink-muted truncate">
+                    {AUTO_NOTA.test(tx.name.trim()) ? (tx.tipo === 'INGRESO' ? 'Ingreso' : 'Gasto') : tx.category} ·{' '}
+                    {formatTimeAgo(tx.fecha)}
+                  </p>
                 </div>
                 <span className="text-sm font-bold whitespace-nowrap tabular-nums text-night">
                   {tx.tipo === 'INGRESO' ? '+' : '-'}{formatCurrency(Math.abs(tx.amount))}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setABorrar(tx)}
-                  aria-label={`Borrar ${tx.name}`}
-                  className="w-9 h-9 -mr-2 rounded-full flex items-center justify-center text-ink-muted hover:text-red-600 hover:bg-red-50 active:scale-95"
-                >
-                  <Trash2 size={16} />
-                </button>
+               </div>
+               </SwipeToDelete>
               </li>
             ))}
             {movimientos_recientes.length === 0 && (
@@ -530,15 +575,24 @@ export default function Dashboard() {
         </section>
       </main>
 
-      <ConfirmDialog
-        open={aBorrar !== null}
-        title="Borrar movimiento"
-        message={aBorrar ? `Se borrará "${aBorrar.name}" (${formatCurrency(Math.abs(aBorrar.amount))}). No se puede deshacer.` : ''}
-        confirmLabel="Borrar"
-        busy={borrando}
-        onConfirm={handleDeleteMovement}
-        onCancel={() => setABorrar(null)}
-      />
+      {pendiente && (
+        <div
+          role="status"
+          className="fixed inset-x-0 z-50 flex justify-center px-5 pointer-events-none"
+          style={{ bottom: 'calc(5.75rem + env(safe-area-inset-bottom))' }}
+        >
+          <div className="pointer-events-auto w-full max-w-sm flex items-center gap-3 rounded-full bg-night text-white pl-5 pr-2 py-2 shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
+            <p className="flex-1 min-w-0 text-sm font-medium truncate">Borraste "{tituloMovimiento(pendiente)}"</p>
+            <button
+              type="button"
+              onClick={deshacerBorrado}
+              className="rounded-full bg-volt text-night px-4 py-2 font-display text-xs font-bold uppercase tracking-wider active:scale-95"
+            >
+              Deshacer
+            </button>
+          </div>
+        </div>
+      )}
       <ConfirmDialog
         open={confirmReset}
         title="Resetear balance"

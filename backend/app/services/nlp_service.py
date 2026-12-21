@@ -8,14 +8,16 @@ Processing order:
   -1. Fast Path -1 — Cancel / undo keywords     → CANCELAR
    0. Fast Path 0  — Mercado Pago PDF receipts   → EGRESO (comprobante)
    1. Fast Path 1  — Balance / query keywords     → CONSULTA
-   2. Fast Path 2  — <monto> <categoría>          → EGRESO
-   3. Fast Path 3  — <verbo_gasto> <monto> <cat>  → EGRESO
-   4. Fast Path 4  — <verbo_ingreso> <monto>      → INGRESO
-   5. Default      — DESCONOCIDO (error determinista)
+   2. Parser de movimientos (``nlp_parsing``)  → INGRESO / EGRESO
+      monto argentino + multiplicadores + palabras, tipo por señales en
+      cualquier posición, categoría canónica por palabra clave/similitud.
+   3. Default      — DESCONOCIDO (error determinista)
 """
 
 import logging
 import re
+
+from app.services.nlp_parsing import parsear_movimiento
 
 logger = logging.getLogger(__name__)
 
@@ -171,37 +173,6 @@ _MAPEO_CATEGORIAS: dict[str, str] = {
     "libros": "Educación",
 }
 
-# ── Fast Path 2: <monto> <categoría> ────────────────────────────
-# Examples: "5000 supermercado", "1500.50 nafta", "200,50 peaje"
-_RE_MONTO_CATEGORIA = re.compile(
-    r"^(\d+(?:[.,]\d{1,2})?)(?:\s+(.*))?$",
-)
-
-# ── Fast Path 3: <verbo> <monto> [en|de] <categoría> ────────────
-# Root-based verb matching: prefixes catch all conjugations
-# gast → gaste, gasté, gasto  |  pag → pague, pagué, pago
-# compr → compre, compré       |  carg → cargué, cargue
-# pus → puse, puso
-_SPENDING_VERBS = r"(?:gast|pag|compr|carg|pus)[a-zñáéíóú]*"
-_RE_VERBO_MONTO_CATEGORIA = re.compile(
-    rf"^{_SPENDING_VERBS}\s+(\d+(?:[.,]\d{{1,2}})?)\s*(?:(?:en|de)\s+)?(.*)$",
-)
-
-# ── Fast Path 4: <verbo_ingreso> <monto> [de|por] <concepto> ─────
-# cobr → cobré, cobro  |  recib → recibí, recibo
-# gan → gané, gano     |  ingres → ingresé, ingreso
-# sum → sumame, sumo
-_INCOME_VERBS = r"(?:cobr|recib|gan|ingres|sum)[a-zñáéíóú]*"
-_RE_INCOME = re.compile(
-    rf"^{_INCOME_VERBS}\s+(\d+(?:[.,]\d{{1,2}})?)\s*(?:(?:de|por)\s+)?(.*)$",
-)
-
-
-def _parse_monto(raw: str) -> float:
-    """Normalize comma-decimal to dot-decimal and parse to float."""
-    return float(raw.replace(",", "."))
-
-
 def _parse_monto_ar(raw: str) -> float:
     """Parse Argentine-format amount: dots as thousands, comma as decimal.
 
@@ -242,13 +213,6 @@ def _normalizar_categoria(cat_raw: str | None) -> str:
         return "Otros"
     cat_limpia = cat_raw.strip().lower()
     return _MAPEO_CATEGORIAS.get(cat_limpia, cat_limpia.capitalize())
-
-
-def _normalizar_categoria_ingreso(cat_raw: str | None) -> str:
-    """Resolve income category — defaults to 'Ingreso' instead of 'Otros'."""
-    if not cat_raw or not cat_raw.strip():
-        return "Ingreso"
-    return cat_raw.strip().capitalize()
 
 
 def _build_result(
@@ -388,11 +352,6 @@ async def analyze_hybrid_message(texto: str) -> dict:
     """
     cleaned = texto.strip().lower()
 
-    # ── Pre-procesamiento: multiplicadores informales ─────────────
-    # Reemplazar "mil" o "k" por "000" (ej: "13 mil" → "13000", "5k" → "5000")
-    cleaned = re.sub(r'(?<=\d)\s*mil\b', '000', cleaned)
-    cleaned = re.sub(r'(?<=\d)\s*k\b', '000', cleaned)
-
     logger.info("hybrid_nlp: cleaned input='%s'", cleaned)
 
     # ── Fast Path -1 — Cancel / Undo ─────────────────────────────
@@ -426,55 +385,22 @@ async def analyze_hybrid_message(texto: str) -> dict:
             nota="consulta_saldo",
         )
 
-    # ── Fast Path 2 — <monto> <categoría> ───────────────────────
-    match = _RE_MONTO_CATEGORIA.match(cleaned)
-    if match:
-        monto = _parse_monto(match.group(1))
-        categoria = _normalizar_categoria(match.group(2))
+    # ── Parser de movimientos (monto + tipo + categoría) ─────────
+    parsed = parsear_movimiento(cleaned)
+    if parsed is not None:
         logger.info(
-            "⚡ [FAST PATH LOCAL] Costo $0 - Egreso detectado: monto=%.2f categoria='%s'",
-            monto,
-            categoria,
+            "⚡ [FAST PATH LOCAL] Costo $0 - %s detectado: monto=%.2f categoria='%s'",
+            parsed["tipo"],
+            parsed["monto"],
+            parsed["categoria"],
         )
         return _build_result(
-            tipo="EGRESO",
-            monto=monto,
-            categoria=categoria,
-            nota=f"{monto} {categoria}",
-        )
-
-    # ── Fast Path 3 — <verbo_gasto> <monto> [en|de] <categoría> ─
-    match = _RE_VERBO_MONTO_CATEGORIA.match(cleaned)
-    if match:
-        monto = _parse_monto(match.group(1))
-        categoria = _normalizar_categoria(match.group(2))
-        logger.info(
-            "⚡ [FAST PATH LOCAL] Costo $0 - Verbo+egreso detectado: monto=%.2f categoria='%s'",
-            monto,
-            categoria,
-        )
-        return _build_result(
-            tipo="EGRESO",
-            monto=monto,
-            categoria=categoria,
-            nota=f"Gasto {monto} en {categoria}",
-        )
-
-    # ── Fast Path 4 — <verbo_ingreso> <monto> [de|por] <concepto>
-    match = _RE_INCOME.match(cleaned)
-    if match:
-        monto = _parse_monto(match.group(1))
-        categoria = _normalizar_categoria_ingreso(match.group(2))
-        logger.info(
-            "💰 [FAST PATH LOCAL] Costo $0 - Ingreso detectado: monto=%.2f categoria='%s'",
-            monto,
-            categoria,
-        )
-        return _build_result(
-            tipo="INGRESO",
-            monto=monto,
-            categoria=categoria,
-            nota=f"Ingreso {monto} de {categoria}",
+            tipo=parsed["tipo"],
+            monto=parsed["monto"],
+            categoria=parsed["categoria"],
+            nota=parsed["nota"],
+            proveedor_usado="regex_local",
+            confianza=parsed["confianza"],
         )
 
     # ── No match — deterministic rejection ────────────────────────
