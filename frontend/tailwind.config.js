@@ -33,6 +33,15 @@ export default {
           card:    '#ffffff',
           muted:   '#e8f0e8',
         },
+        volt: {
+          DEFAULT: '#DFF52A',
+          soft:    '#EEF98F',
+          deep:    '#C8DD12',
+        },
+        night: {
+          DEFAULT: '#141414',
+          soft:    '#262626',
+        },
         ink: {
           DEFAULT: '#111811',
           muted:   '#5a6e5a',
@@ -41,6 +50,7 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['"Space Grotesk"', 'Inter', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
         card: '0 2px 12px 0 rgba(0,0,0,0.07)',
