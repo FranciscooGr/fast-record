@@ -10,9 +10,11 @@ import { logout } from '../lib/auth';
 interface ProfileMenuProps {
   /** Si se pasa, muestra la opción "Resetear cuenta". */
   onResetAccount?: () => void;
+  /** 'light' para usar sobre fondos oscuros (p. ej. hero cobalt). */
+  tone?: 'dark' | 'light';
 }
 
-export default function ProfileMenu({ onResetAccount }: ProfileMenuProps) {
+export default function ProfileMenu({ onResetAccount, tone = 'dark' }: ProfileMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback(() => setIsOpen(false), []);
 
@@ -23,7 +25,11 @@ export default function ProfileMenu({ onResetAccount }: ProfileMenuProps) {
         onClick={() => setIsOpen((v) => !v)}
         aria-label="Perfil"
         aria-expanded={isOpen}
-        className="w-11 h-11 rounded-full border-2 border-night flex items-center justify-center text-night hover:bg-night hover:text-volt transition-colors active:scale-95"
+        className={`w-11 h-11 rounded-full border-2 flex items-center justify-center transition-colors active:scale-95 ${
+          tone === 'light'
+            ? 'border-white/40 text-white hover:border-white hover:bg-white hover:text-cobalt'
+            : 'border-night text-night hover:bg-night hover:text-volt'
+        }`}
       >
         <UserRound size={20} strokeWidth={2.5} />
       </button>

@@ -38,6 +38,12 @@ export default {
           soft:    '#EEF98F',
           deep:    '#C8DD12',
         },
+        cobalt: {
+          DEFAULT: '#3B37D4',
+          deep:    '#2621A3',
+          soft:    '#E7E6FB',
+          line:    '#5A57E0',
+        },
         night: {
           DEFAULT: '#141414',
           soft:    '#262626',

@@ -1,7 +1,7 @@
 /**
  * Navbar — Navegación global como barra flotante inferior (pill).
  *
- * Solo dos destinos: Inicio y Reportes. Las acciones de cuenta
+ * Tres destinos: Inicio, Grupos y Reportes. Las acciones de cuenta
  * (cerrar sesión, resetear) viven en ProfileMenu.
  *
  * Las páginas que la usan deben dejar padding-bottom suficiente (pb-32)
@@ -9,10 +9,11 @@
  */
 
 import { Link, useLocation } from 'react-router-dom';
-import { Home, BarChart3 } from 'lucide-react';
+import { Home, BarChart3, Users } from 'lucide-react';
 
 const NAV_LINKS = [
   { to: '/', label: 'Inicio', icon: Home, matchEnd: true },
+  { to: '/grupos', label: 'Grupos', icon: Users, matchEnd: false },
   { to: '/reports', label: 'Reportes', icon: BarChart3, matchEnd: false },
 ] as const;
 
@@ -36,7 +37,7 @@ export default function Navbar() {
               key={to}
               to={to}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-full font-display text-xs font-bold uppercase tracking-wider transition-colors active:scale-95 ${
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-full font-display text-xs font-bold uppercase tracking-wider transition-colors active:scale-95 ${
                 isActive
                   ? 'bg-night text-volt'
                   : 'text-night/70 hover:text-night hover:bg-night/5'

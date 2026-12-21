@@ -44,6 +44,10 @@ class User(Base):
     movements: Mapped[list["Movement"]] = relationship(
         "Movement", back_populates="user", lazy="selectin"
     )
+    # Lazy por defecto (no selectin) para no cargar grupos en cada request.
+    grupos: Mapped[list["Grupo"]] = relationship(  # noqa: F821
+        "Grupo", back_populates="user", passive_deletes=True
+    )
 
     def __repr__(self) -> str:
         return f"<User id={self.id}>"
