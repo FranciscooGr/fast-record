@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import { API_URL } from '../lib/api';
 import { getToken, setToken, setUsuario, type UsuarioSesion } from '../lib/auth';
@@ -54,9 +53,13 @@ export default function Login() {
       style={{ paddingTop: 'calc(3rem + env(safe-area-inset-top))', paddingBottom: 'calc(2rem + env(safe-area-inset-bottom))' }}
     >
       <div className="max-w-sm w-full mx-auto">
-        <div className="w-12 h-12 rounded-full bg-night text-volt flex items-center justify-center mb-10">
-          <ShieldCheck size={22} strokeWidth={2.25} />
-        </div>
+        <img
+          src="/logo.svg"
+          alt="FastRecord"
+          width={64}
+          height={64}
+          className="w-16 h-16 rounded-2xl border-2 border-night mb-10"
+        />
         <h1 className="font-display text-5xl font-bold tracking-tight text-night leading-none mb-4">
           FastRecord
         </h1>
