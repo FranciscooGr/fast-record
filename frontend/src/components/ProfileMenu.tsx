@@ -48,7 +48,7 @@ export default function ProfileMenu({ onResetAccount, tone = 'dark' }: ProfileMe
                 className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold text-red-400 hover:bg-white/5 transition-colors"
               >
                 <Trash2 size={16} strokeWidth={2.5} />
-                Resetear cuenta
+                Resetear balance
               </button>
             )}
             <button
