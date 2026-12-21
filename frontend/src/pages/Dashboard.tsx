@@ -1,17 +1,12 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
+import useSWR from 'swr';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
-import {
-  Wallet,
-  Trash2,
-  ArrowUpRight,
-  ArrowDownRight,
-  ChevronLeft,
-  ChevronRight,
-  Trophy,
-} from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import ProfileMenu from '../components/ProfileMenu';
+import PeriodSelector, { type Periodo } from '../components/PeriodSelector';
 import QuickEntryInput from '../components/QuickEntryInput';
-import { apiFetch, ApiError, WS_URL } from '../lib/api';
+import { apiFetch, ApiError, WS_URL, swrFetcher } from '../lib/api';
 import { getToken, logout } from '../lib/auth';
 
 /* ═══════════════════════════════════════════════════════════════
@@ -49,7 +44,6 @@ interface DashboardData {
   periodo: { start_date: string; end_date: string };
 }
 
-type Periodo = 'day' | 'month' | 'year';
 
 /* ═══════════════════════════════════════════════════════════════
    Colores del gráfico de torta — tomados de tailwind.config.js
@@ -140,43 +134,32 @@ function getPeriodLabel(periodo: Periodo, ref: Date): string {
    ═══════════════════════════════════════════════════════════════ */
 export default function Dashboard() {
   // ── Estados ──────────────────────────────────────────────────
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-
   const [periodo, setPeriodo] = useState<Periodo>('month');
   const [fechaReferencia, setFechaReferencia] = useState<Date>(new Date());
 
+  // ── Fetch dashboard data (SWR: cache entre navegaciones) ─────
+  const [startDate, endDate] = getDateRange(periodo, fechaReferencia);
+  const summaryKey = `/api/v1/dashboard/summary?start_date=${startDate}&end_date=${endDate}`;
 
-
-  // ── Fetch dashboard data ────────────────────────────────────
-  const fetchDashboard = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    const [startDate, endDate] = getDateRange(periodo, fechaReferencia);
-
-    try {
-      const res = await apiFetch(
-        `/api/v1/dashboard/summary?start_date=${startDate}&end_date=${endDate}`
-      );
-      const json = await res.json();
-      setData(json);
-    } catch (err: unknown) {
-      if (err instanceof ApiError && err.status === 401) return;
-      if (err instanceof Error) {
-        setError(err.message || 'Ocurrió un error al cargar.');
-      } else {
-        setError('Ocurrió un error al cargar.');
-      }
-    } finally {
-      setLoading(false);
+  const { data, error: swrError, isLoading, isValidating, mutate } = useSWR<DashboardData>(
+    summaryKey,
+    swrFetcher<DashboardData>,
+    {
+      keepPreviousData: true, // al cambiar de período se mantiene lo anterior mientras carga
+      revalidateOnFocus: false,
+      dedupingInterval: 5000,
     }
-  }, [periodo, fechaReferencia]);
+  );
 
-  useEffect(() => {
-    fetchDashboard();
-  }, [fetchDashboard]);
+  const fetchDashboard = useCallback(() => {
+    void mutate();
+  }, [mutate]);
+
+  const loading = isLoading && !data;
+  const error =
+    swrError && !(swrError instanceof ApiError && swrError.status === 401) && !data
+      ? (swrError instanceof Error && swrError.message) || 'Ocurrió un error al cargar.'
+      : null;
 
   // ── WebSocket: real-time updates from backend ───────────────
   const wsRef = useRef<WebSocket | null>(null);
@@ -273,7 +256,7 @@ export default function Dashboard() {
   if (loading) {
     return (
       <div className="min-h-screen bg-surface flex items-center justify-center font-sans">
-        <div className="w-10 h-10 border-4 border-brand-200 border-t-brand-600 rounded-full animate-spin"></div>
+        <div className="w-10 h-10 border-4 border-night/10 border-t-night rounded-full animate-spin"></div>
       </div>
     );
   }
@@ -299,124 +282,84 @@ export default function Dashboard() {
 
   const { saldo_historico_global, saldo_periodo, gastos_por_categoria, mayor_gasto_por_categoria, movimientos_recientes } = safeData;
 
-  const TABS: { key: Periodo; label: string }[] = [
-    { key: 'day', label: 'Día' },
-    { key: 'month', label: 'Mes' },
-    { key: 'year', label: 'Año' },
-  ];
+  const formatParts = (val: number) => {
+    const full = formatCurrency(val);
+    const negative = val < 0;
+    const digits = full.replace(/^-?\$/, '').replace(/^\$-?/, '');
+    return { negative, digits };
+  };
+  const balance = formatParts(saldo_historico_global);
 
   /* ═══════════════════════════════════════════════════════════
      Render
      ═══════════════════════════════════════════════════════════ */
   return (
-    <div className="min-h-screen bg-surface pb-16 font-sans">
+    <div className="min-h-screen bg-surface font-sans pb-32">
 
-      {/* NAVBAR */}
-      <Navbar
-        extraMenuItems={[
-          {
-            label: 'Resetear Cuenta',
-            icon: <Trash2 size={16} strokeWidth={2.5} />,
-            onClick: handleResetData,
-            className: 'text-red-500 hover:text-red-600 hover:bg-red-50',
-            iconClassName: 'bg-red-50 text-red-500',
-          },
-        ]}
-      />
+      {/* ══════ HERO (volt): perfil · período · balance · carga ══════ */}
+      <header
+        className="bg-volt px-5 pb-8 rounded-b-[2rem]"
+        style={{ paddingTop: 'calc(1.25rem + env(safe-area-inset-top))' }}
+      >
+        <div className="max-w-xl mx-auto">
+          <div className="flex justify-end mb-6">
+            <ProfileMenu onResetAccount={handleResetData} />
+          </div>
 
-      {/* BALANCE SECTION */}
-      <div className="px-5 pt-6 pb-2">
-        <div className="bg-white rounded-2xl p-5 shadow-card border border-brand-50/50">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="w-7 h-7 bg-brand-100 rounded-lg flex justify-center items-center text-brand-600">
-              <Wallet size={14} />
-            </div>
-            <p className="text-xs font-semibold text-ink-muted uppercase tracking-wider">Balance total</p>
+          {/* 1. Selector temporal unificado */}
+          <PeriodSelector
+            periodo={periodo}
+            label={getPeriodLabel(periodo, fechaReferencia)}
+            canGoNext={!isAtPresent}
+            onPeriodoChange={handlePeriodoChange}
+            onPrev={handlePrev}
+            onNext={handleNext}
+          />
+
+          {/* 2. Balance */}
+          <div className="mt-8 mb-8">
+            <p className="font-display text-xs font-bold uppercase tracking-wider text-night/60 mb-1 flex items-center gap-2">
+              Balance total
+              {isValidating && (
+                <span
+                  className="w-3 h-3 border-2 border-night/20 border-t-night rounded-full animate-spin"
+                  aria-label="Actualizando"
+                />
+              )}
+            </p>
+            <h1 className="font-display font-bold text-night tracking-tight leading-none flex items-start break-all">
+              {balance.negative && <span className="text-5xl mr-1">-</span>}
+              <span className="text-2xl mt-1.5 mr-0.5 text-night/50">$</span>
+              <span className="text-6xl">{balance.digits}</span>
+            </h1>
+            <p className="mt-3 text-sm font-medium text-night/70">
+              Saldo del período:{' '}
+              <span className="font-bold text-night">{formatCurrency(saldo_periodo)}</span>
+            </p>
           </div>
-          <div className="flex items-end gap-3 px-1">
-            <h2 className="text-4xl font-extrabold text-ink tracking-tight">{formatCurrency(saldo_historico_global)}</h2>
-          </div>
+
+          {/* 3. Cargar gasto */}
+          <QuickEntryInput onCreated={fetchDashboard} />
         </div>
-      </div>
+      </header>
 
-      <main className="px-5 space-y-6">
+      <main className="max-w-xl mx-auto px-5">
 
-        {/* ══════ QUICK ENTRY ════════════════════════════════════ */}
-        <QuickEntryInput onCreated={fetchDashboard} />
+        {/* ══════ 4. DISTRIBUCIÓN DE GASTOS ═════════════════════ */}
+        <section className="pt-8 pb-8">
+          <h2 className="font-display text-xl font-bold text-night">Distribución de gastos</h2>
+          <p className="text-xs font-medium text-ink-muted mb-6">Por categoría en el período</p>
 
-        {/* ══════ PERIOD FILTER ══════════════════════════════════ */}
-        <section id="period-filter" className="bg-white rounded-[2rem] p-5 shadow-card border border-brand-50/50">
-
-          {/* Tabs: Día | Mes | Año */}
-          <div className="flex rounded-2xl bg-surface-muted p-1.5 gap-1">
-            {TABS.map((tab) => (
-              <button
-                key={tab.key}
-                id={`tab-${tab.key}`}
-                onClick={() => handlePeriodoChange(tab.key)}
-                className={`flex-1 py-3 text-sm font-bold rounded-xl transition-all duration-200
-                  ${periodo === tab.key
-                    ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30'
-                    : 'text-ink-muted hover:text-ink hover:bg-white/60'
-                  }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Navigator: < Label > */}
-          <div className="flex items-center justify-between mt-4">
-            <button
-              id="period-prev"
-              onClick={handlePrev}
-              className="w-12 h-12 rounded-2xl bg-surface-muted flex items-center justify-center text-ink-muted hover:text-ink hover:bg-brand-50 active:scale-95 transition-all"
-            >
-              <ChevronLeft size={22} strokeWidth={2.5} />
-            </button>
-
-            <span className="text-base font-bold text-ink select-none tracking-wide">
-              {getPeriodLabel(periodo, fechaReferencia)}
-            </span>
-
-            <button
-              id="period-next"
-              onClick={handleNext}
-              disabled={isAtPresent}
-              className={`w-12 h-12 rounded-2xl bg-surface-muted flex items-center justify-center transition-all
-                ${isAtPresent
-                  ? 'text-ink-muted/30 cursor-not-allowed'
-                  : 'text-ink-muted hover:text-ink hover:bg-brand-50 active:scale-95'
-                }`}
-            >
-              <ChevronRight size={22} strokeWidth={2.5} />
-            </button>
-          </div>
-        </section>
-
-        {/* ══════ PIE CHART ══════════════════════════════════════ */}
-        {/* ══════ CONTENEDOR 70/30 (Escritorio) / 100% (Móvil) ═════════ */}
-        <div className="flex flex-col lg:flex-row gap-6">
-
-          {/* ══════ PIE CHART (70%) ══════════════════════════════════════ */}
-          {/* Se le asigna lg:w-[70%] solo si hay gastos al lado, si no, toma todo el ancho */}
-          <section className={`bg-white rounded-[2rem] p-6 shadow-card border border-brand-50/50 relative overflow-hidden w-full ${mayor_gasto_por_categoria.length > 0 ? 'lg:w-[70%]' : ''}`}>
-            <div className="flex justify-between items-center mb-2">
-              <div>
-                <h2 className="text-lg font-bold text-ink">Distribución de gastos</h2>
-                <p className="text-xs font-medium text-ink-muted">Por categoría en el período</p>
-              </div>
-            </div>
-
-            <div className="h-64 relative mt-4">
-              {gastos_por_categoria.length > 0 ? (
+          {gastos_por_categoria.length > 0 ? (
+            <>
+              <div className="h-56 relative">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
                       data={gastos_por_categoria}
                       cx="50%"
                       cy="50%"
-                      innerRadius="65%"
+                      innerRadius="68%"
                       outerRadius="95%"
                       paddingAngle={3}
                       stroke="none"
@@ -429,145 +372,102 @@ export default function Dashboard() {
                     </Pie>
                   </PieChart>
                 </ResponsiveContainer>
-              ) : (
-                <div className="w-full h-full flex justify-center items-center">
-                  <div className="w-56 h-56 rounded-full border-[1.25rem] border-surface-muted/40"></div>
-                </div>
-              )}
-
-              {/* Center label */}
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-1">
-                <span className="text-sm font-semibold text-ink-muted text-center leading-tight mb-1">
-                  Saldo del Período
-                </span>
-                <span className="text-xl font-extrabold text-ink tracking-tight bg-white px-2 rounded-lg">
-                  {formatCurrency(saldo_periodo)}
-                </span>
-              </div>
-            </div>
-
-            {/* Legend */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-6 mt-6 pt-6 border-t border-surface-muted/60">
-              {gastos_por_categoria.map((item, idx) => (
-                <div key={idx} className="flex items-center gap-2">
-                  <div
-                    className="w-3 h-3 rounded-md flex-shrink-0"
-                    style={{ backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
-                  />
-                  <span className="text-xs text-ink-muted font-medium">{item.name}</span>
-                  <span className="text-xs md:text-sm font-bold text-ink whitespace-nowrap">
-                    ${Math.round(item.value).toLocaleString()}
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span className="font-display text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                    Gastado
+                  </span>
+                  <span className="font-display text-lg font-bold text-night tracking-tight">
+                    {formatCurrency(gastos_por_categoria.reduce((acc, c) => acc + c.value, 0))}
                   </span>
                 </div>
-              ))}
-            </div>
-          </section>
-
-          {/* ══════ TOP EXPENSE PER CATEGORY (30%) ═════════════════════════ */}
-          {/* ══════ TOP EXPENSE PER CATEGORY (30%) ═════════════════════════ */}
-          {mayor_gasto_por_categoria.length > 0 && (
-            <section id="top-expenses" className="bg-white rounded-[2rem] p-6 shadow-card border border-brand-50/50 w-full lg:w-[30%] flex flex-col">
-              <div className="flex items-center gap-2.5 mb-5">
-                <div className="w-9 h-9 bg-brand-50 rounded-xl flex items-center justify-center text-brand-600">
-                  <Trophy size={18} strokeWidth={2.5} />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-ink leading-tight">Mayores Gastos</h2>
-                  <p className="text-xs font-medium text-ink-muted">El gasto más alto</p>
-                </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-3 flex-1 overflow-y-auto pr-1">
+              <ul className="mt-6 divide-y divide-night/10">
+                {gastos_por_categoria.map((item, idx) => (
+                  <li key={idx} className="flex items-center gap-3 py-3">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
+                    />
+                    <span className="flex-1 text-sm font-medium text-night">{item.name}</span>
+                    <span className="text-sm font-bold text-night tabular-nums">
+                      {formatCurrency(item.value)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="text-sm text-ink-muted py-6">No hay gastos en este período.</p>
+          )}
+
+          {/* Mayores gastos */}
+          {mayor_gasto_por_categoria.length > 0 && (
+            <div id="top-expenses" className="mt-8">
+              <h3 className="font-display text-xs font-bold uppercase tracking-wider text-ink-muted mb-3">
+                Mayor gasto por categoría
+              </h3>
+              <ul className="divide-y divide-night/10">
                 {mayor_gasto_por_categoria
                   .sort((a, b) => b.monto - a.monto)
                   .map((item) => {
-                    // 1. Buscamos el índice de la categoría para usar el mismo color del gráfico
-                    const catIndex = gastos_por_categoria.findIndex(c => c.name === item.categoria);
-
-                    // 2. Obtenemos el color (o un gris por defecto si por alguna razón falla)
-                    const catColor = catIndex !== -1 ? CHART_COLORS[catIndex % CHART_COLORS.length] : '#f3f4f6';
-
+                    const catIndex = gastos_por_categoria.findIndex((c) => c.name === item.categoria);
+                    const catColor = catIndex !== -1 ? CHART_COLORS[catIndex % CHART_COLORS.length] : '#9aaa9a';
                     return (
-                      <div
-                        key={item.categoria}
-                        // 3. Aplicamos el color de fondo con transparencia. 
-                        // Añadir "1A" al final de un código HEX equivale a un 10% de opacidad.
-                        // Añadir "33" sería un 20%.
-                        style={{ backgroundColor: `${catColor}1A` }}
-                        className="group flex items-center gap-3.5 p-4 rounded-2xl border border-transparent hover:brightness-95 transition-all duration-200"
-                      >
-                        <div
-                          className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm transition-colors"
-                          // Pintamos el icono con el color de la categoría
-                          style={{ color: catColor }}
+                      <li key={item.categoria} className="flex items-center gap-3 py-3">
+                        <span
+                          className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+                          style={{ backgroundColor: `${catColor}1A`, color: catColor }}
                         >
-                          <ArrowDownRight size={18} strokeWidth={2.5} />
-                        </div>
+                          <ArrowDownRight size={16} strokeWidth={2.5} />
+                        </span>
                         <div className="flex-1 min-w-0">
-                          <p
-                            className="text-xs font-bold uppercase tracking-wider truncate mb-0.5"
-                            // Pintamos el nombre de la categoría para que combine
-                            style={{ color: catColor }}
-                          >
-                            {item.categoria}
-                          </p>
-                          <p className="text-sm font-extrabold text-ink truncate">
-                            {formatCurrency(item.monto)}
-                            <span className="text-xs font-medium text-ink-muted ml-1.5">({item.nota})</span>
-                          </p>
+                          <p className="text-sm font-semibold text-night truncate">{item.categoria}</p>
+                          <p className="text-xs text-ink-muted truncate">{item.nota}</p>
                         </div>
-                      </div>
+                        <span className="text-sm font-bold text-night tabular-nums whitespace-nowrap">
+                          {formatCurrency(item.monto)}
+                        </span>
+                      </li>
                     );
                   })}
-              </div>
-            </section>
+              </ul>
+            </div>
           )}
-
-        </div>
-
-        {/* ══════ RECENT ACTIVITY ════════════════════════════════ */}
-        <section className="bg-white rounded-[2rem] p-6 shadow-card border border-brand-50/50">
-          <div className="flex justify-between items-end mb-6">
-            <h2 className="text-lg font-bold text-ink">Actividad Reciente</h2>
-            <button className="text-[11px] font-bold text-brand-600 tracking-widest uppercase hover:underline">
-              Ver Todos
-            </button>
-          </div>
-
-          <div className="space-y-4">
-            {movimientos_recientes.map((tx) => (
-              <div key={tx.id} className="grid grid-cols-[auto_1fr_auto] gap-x-4 items-center group cursor-pointer">
-                {/* Icon */}
-                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center transition border ${tx.tipo === 'INGRESO'
-                  ? 'bg-brand-50 text-brand-600 border-brand-100'
-                  : 'bg-surface text-ink-muted border-transparent group-hover:border-surface-muted'
-                  }`}>
-                  {tx.tipo === 'INGRESO' ? <ArrowUpRight size={18} className="text-brand-600" /> : <ArrowDownRight size={18} className="text-red-500" />}
-                </div>
-
-                {/* Description */}
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-ink line-clamp-1 mb-0.5">{tx.name}</p>
-                  <p className="text-[11px] font-medium text-ink-muted truncate">{tx.category} • {formatTimeAgo(tx.fecha)}</p>
-                </div>
-
-                {/* Amount — fixed column, left-aligned */}
-                <span className={`text-sm font-extrabold whitespace-nowrap tabular-nums ${tx.tipo === 'INGRESO' ? 'text-brand-600' : 'text-ink'}`}>
-                  {tx.tipo === 'INGRESO' ? '+' : '-'}{formatCurrency(Math.abs(tx.amount))}
-                </span>
-              </div>
-            ))}
-            {movimientos_recientes.length === 0 && (
-              <p className="text-sm text-center text-ink-muted py-4">No hay movimientos en este período.</p>
-            )}
-          </div>
         </section>
 
+        {/* ══════ ACTIVIDAD RECIENTE ════════════════════════════ */}
+        <section className="pt-8 border-t border-night/10">
+          <h2 className="font-display text-xl font-bold text-night mb-4">Actividad reciente</h2>
+          <ul className="divide-y divide-night/10">
+            {movimientos_recientes.map((tx) => (
+              <li key={tx.id} className="grid grid-cols-[auto_1fr_auto] gap-x-3 items-center py-3">
+                <span
+                  className={`w-9 h-9 rounded-full flex items-center justify-center ${
+                    tx.tipo === 'INGRESO' ? 'bg-volt text-night' : 'bg-night/5 text-night'
+                  }`}
+                >
+                  {tx.tipo === 'INGRESO'
+                    ? <ArrowDownRight size={16} strokeWidth={2.5} />
+                    : <ArrowUpRight size={16} strokeWidth={2.5} />}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-night line-clamp-1">{tx.name}</p>
+                  <p className="text-xs text-ink-muted truncate">{tx.category} · {formatTimeAgo(tx.fecha)}</p>
+                </div>
+                <span className="text-sm font-bold whitespace-nowrap tabular-nums text-night">
+                  {tx.tipo === 'INGRESO' ? '+' : '-'}{formatCurrency(Math.abs(tx.amount))}
+                </span>
+              </li>
+            ))}
+            {movimientos_recientes.length === 0 && (
+              <li className="text-sm text-ink-muted py-4">No hay movimientos en este período.</li>
+            )}
+          </ul>
+        </section>
       </main>
 
-      {/* FAB — Reset account */}
-
-
+      <Navbar />
     </div>
   );
 }

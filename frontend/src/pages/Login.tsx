@@ -50,21 +50,29 @@ export default function Login() {
   if (getToken()) return <Navigate to="/" replace />;
 
   return (
-    <div className="min-h-screen bg-surface flex flex-col items-center justify-center p-6 sm:p-12 text-center selection:bg-brand-200">
-      <div className="w-20 h-20 bg-brand-50 text-brand-600 rounded-full flex items-center justify-center mb-6 shadow-[0_0_40px_rgba(45,138,45,0.15)] ring-4 ring-white">
-        <ShieldCheck size={36} strokeWidth={1.5} />
+    <div className="min-h-screen bg-volt flex flex-col justify-between px-6 font-sans"
+      style={{ paddingTop: 'calc(3rem + env(safe-area-inset-top))', paddingBottom: 'calc(2rem + env(safe-area-inset-bottom))' }}
+    >
+      <div className="max-w-sm w-full mx-auto">
+        <div className="w-12 h-12 rounded-full bg-night text-volt flex items-center justify-center mb-10">
+          <ShieldCheck size={22} strokeWidth={2.25} />
+        </div>
+        <h1 className="font-display text-5xl font-bold tracking-tight text-night leading-none mb-4">
+          FastRecord
+        </h1>
+        <p className="text-base font-medium text-night/70 leading-relaxed max-w-[300px]">
+          Registrá tus ingresos y gastos en segundos.
+        </p>
       </div>
 
-      <h1 className="text-3xl font-bold tracking-tight text-ink mb-3">FastRecord</h1>
-      <p className="text-ink-muted mb-10 max-w-[280px] leading-relaxed">
-        Registrá tus ingresos y gastos en segundos. Ingresá con tu cuenta de Google.
-      </p>
-
-      <div className="bg-white p-7 rounded-3xl shadow-card w-full max-w-sm border border-brand-50 flex flex-col items-center gap-4">
+      <div className="max-w-sm w-full mx-auto rounded-2xl bg-night p-5 flex flex-col items-center gap-4">
+        <p className="font-display text-xs font-bold uppercase tracking-wider text-volt self-start">
+          Ingresá con tu cuenta
+        </p>
         <GoogleSignInButton onCredential={handleCredential} />
-        {loading && <p className="text-sm text-ink-muted">Ingresando…</p>}
+        {loading && <p className="text-sm text-white/70">Ingresando…</p>}
         {error && (
-          <p className="text-sm text-red-600 bg-red-50 p-3 rounded-xl w-full" role="alert">
+          <p className="text-sm text-red-300 w-full" role="alert">
             {error}
           </p>
         )}
