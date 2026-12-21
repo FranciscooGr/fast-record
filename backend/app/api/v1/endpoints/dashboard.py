@@ -1,10 +1,9 @@
 """
 Dashboard endpoint — returns summary data filtered by date range.
 
-Access is keyed by ``public_id`` (8-char UUID slug) — no JWT required.
+Access requires a Bearer JWT (``get_current_user``).
 
 Query parameters:
-  - public_id  (required): The user's public identifier.
   - start_date (optional): ISO date string (YYYY-MM-DD). Defaults to 1st of current month.
   - end_date   (optional): ISO date string (YYYY-MM-DD). Defaults to today.
 
@@ -18,10 +17,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
 from sqlalchemy import select, func, literal_column
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.deps import get_db
+from app.api.v1.deps import get_current_user, get_db, get_user_from_ws_token
 from app.api.v1.websockets import manager
 from app.core.limiter import limiter
-from app.db.session import AsyncSessionLocal
 from app.models.movement import Movement, TipoMovimiento
 from app.models.user import User
 
@@ -34,26 +32,15 @@ def _default_date_range() -> tuple[date, date]:
     return today.replace(day=1), today
 
 
-async def _resolve_user_by_public_id(public_id: str, db: AsyncSession) -> User:
-    """Look up a user by public_id or raise 404."""
-    stmt = select(User).where(User.public_id == public_id)
-    result = await db.execute(stmt)
-    user = result.scalar_one_or_none()
-    if user is None:
-        raise HTTPException(status_code=404, detail="User not found")
-    return user
-
-
 @router.get("/summary")
 @limiter.limit("15/minute")
 async def get_dashboard_summary(
     request: Request,
-    public_id: str = Query(..., description="Public ID of the user"),
     start_date: date | None = Query(None, description="Start of period (YYYY-MM-DD)"),
     end_date: date | None = Query(None, description="End of period (YYYY-MM-DD)"),
     db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
-    user = await _resolve_user_by_public_id(public_id, db)
     user_id = user.id
 
     # ── Resolve date range (defaults to current month) ──────────
@@ -193,17 +180,17 @@ async def get_dashboard_summary(
     }
 
 
-@router.websocket("/ws/{public_id}")
-async def ws_dashboard(websocket: WebSocket, public_id: str):
-    """Keep a WebSocket open so the frontend receives live update signals."""
-    # Resolve internal user_id from public_id
-    async with AsyncSessionLocal() as db:
-        stmt = select(User).where(User.public_id == public_id)
-        result = await db.execute(stmt)
-        user = result.scalar_one_or_none()
+@router.websocket("/ws")
+async def ws_dashboard(websocket: WebSocket, token: str | None = Query(None)):
+    """
+    Keep a WebSocket open so the frontend receives live update signals.
 
+    Auth via ``?token=<jwt>`` (browsers can't send headers on WS). Invalid or
+    missing token → close 4401 before accept. Never log the URL / token.
+    """
+    user = await get_user_from_ws_token(token)
     if user is None:
-        await websocket.close(code=4004)
+        await websocket.close(code=4401)
         return
 
     usuario_id = user.id

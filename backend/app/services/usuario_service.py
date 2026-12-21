@@ -11,6 +11,7 @@ flows for first-time users.
 import logging
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User, _generate_public_id
@@ -76,3 +77,55 @@ async def get_or_create_usuario(
         user.public_id,
     )
     return user, True
+
+
+class EmailAlreadyLinkedError(Exception):
+    """Email belongs to another account (different google_sub or phone user)."""
+
+
+async def get_or_create_usuario_google(
+    sub: str,
+    email: str | None,
+    nombre: str,
+    apellido: str,
+    db: AsyncSession,
+) -> User:
+    """
+    Look up a user by Google ``sub``; create one (without phone) if missing.
+
+    Never logs email or tokens — only the internal id.
+    """
+    result = await db.execute(select(User).where(User.google_sub == sub))
+    user = result.scalar_one_or_none()
+    if user is not None:
+        return user
+
+    # No account linking: an existing email with another identity is a conflict.
+    if email:
+        existing = await db.execute(select(User.id).where(User.email == email))
+        if existing.scalar_one_or_none() is not None:
+            raise EmailAlreadyLinkedError()
+
+    user = User(
+        nombre=(nombre or "Usuario")[:100],
+        apellido=(apellido or "")[:100],
+        telefono=None,
+        email=email,
+        google_sub=sub,
+        moneda_principal="ARS",
+    )
+    db.add(user)
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        # Race: same sub created concurrently -> return it; otherwise email conflict.
+        result = await db.execute(select(User).where(User.google_sub == sub))
+        user = result.scalar_one_or_none()
+        if user is not None:
+            return user
+        raise EmailAlreadyLinkedError()
+    await db.refresh(user)
+
+    logger.info("Google user created: id=%d", user.id)
+    return user

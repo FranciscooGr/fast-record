@@ -11,6 +11,10 @@ api_router = APIRouter()
 
 
 
+# ── Auth (Google Sign-In) ───────────────────────────────────
+from app.api.v1.endpoints.auth import router as auth_router
+api_router.include_router(auth_router)
+
 # ── Usuarios ────────────────────────────────────────────────
 api_router.include_router(usuarios_router)
 

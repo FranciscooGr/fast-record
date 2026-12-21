@@ -64,6 +64,17 @@ npx tsc -b        # typecheck sin build
 npm run build     # gate manual
 ```
 
+## Deploy
+
+- Frontend: Vercel (`https://fast-record.vercel.app`), root `frontend/`, SPA rewrite en
+  `frontend/vercel.json`. `VITE_API_URL` se configura en Vercel y se aplica en build
+  (cambiarla requiere redeploy).
+- Backend: Render, con `backend/dockerfile` (Python 3.13 + Tesseract, uvicorn en el
+  puerto 10000). Secretos/env en el panel de Render.
+- Las migraciones Alembic NO corren en el deploy: tras un cambio de modelo hay que
+  correr `alembic upgrade head` contra la DB de producción (gate manual).
+- Un origen nuevo de frontend se tiene que agregar al CORS de `backend/app/main.py`.
+
 ## Assets De IA
 
 - Agentes: `.claude/agents/fr-{leader,specifier,designer,implementer,validator}.md`

@@ -2,17 +2,17 @@
  * Navbar — Shared navigation bar for all dashboard views.
  *
  * Features:
- * - Logo + "Fast Record" title (links to /d/:publicId)
+ * - Logo + "Fast Record" title (links to /)
  * - Hamburger menu with navigation links
  * - Accepts optional extra menu items via props (e.g. "Resetear Cuenta")
  * - Auto-closes on navigation or outside click
- * - Reads publicId from URL via useParams
  *
  * Following rerender-no-inline-components: no components defined inside this one.
  */
 
 import { useState, useCallback } from 'react';
-import { Link, useParams, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { logout } from '../lib/auth';
 import {
   ShoppingBag,
   Menu,
@@ -45,13 +45,13 @@ interface NavbarProps {
    ═══════════════════════════════════════════════════════════════ */
 const NAV_LINKS = [
   {
-    to: (id: string) => `/d/${id}`,
+    to: '/',
     label: 'Panel Principal',
     icon: <LayoutDashboard size={16} strokeWidth={2.5} />,
     matchEnd: true, // only exact match
   },
   {
-    to: (id: string) => `/d/${id}/reports`,
+    to: '/reports',
     label: 'Informes',
     icon: <FileBarChart size={16} strokeWidth={2.5} />,
     matchEnd: false,
@@ -62,14 +62,11 @@ const NAV_LINKS = [
    Component
    ═══════════════════════════════════════════════════════════════ */
 export default function Navbar({ extraMenuItems = [] }: NavbarProps) {
-  const { publicId } = useParams<{ publicId: string }>();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
 
   const closeMenu = useCallback(() => setIsOpen(false), []);
   const toggleMenu = useCallback(() => setIsOpen((prev) => !prev), []);
-
-  const safePublicId = publicId ?? '';
 
   return (
     <nav className="bg-white/95 backdrop-blur-md px-5 py-4 shadow-[0_4px_24px_rgba(0,0,0,0.03)] sticky top-0 z-30 border-b border-surface-muted/50">
@@ -77,7 +74,7 @@ export default function Navbar({ extraMenuItems = [] }: NavbarProps) {
 
         {/* ── Left: Logo + Title ──────────────────────────── */}
         <Link
-          to={`/d/${safePublicId}`}
+          to="/"
           className="flex items-center gap-3 group"
           onClick={closeMenu}
         >
@@ -118,7 +115,7 @@ export default function Navbar({ extraMenuItems = [] }: NavbarProps) {
 
               {/* Navigation Links */}
               {NAV_LINKS.map((link) => {
-                const href = link.to(safePublicId);
+                const href = link.to;
                 const isActive = link.matchEnd
                   ? location.pathname === href
                   : location.pathname.startsWith(href);
@@ -178,8 +175,7 @@ export default function Navbar({ extraMenuItems = [] }: NavbarProps) {
                 onClick={() => {
                   if (window.confirm('¿Estás seguro de que deseas cerrar sesión?')) {
                     closeMenu();
-                    // TODO: implement actual logout logic
-                    console.log('Cerrando sesión...');
+                    logout();
                   }
                 }}
                 className="w-full flex items-center gap-3 px-3 py-3 text-sm font-semibold text-ink-muted hover:text-ink hover:bg-surface-muted rounded-xl transition-colors"

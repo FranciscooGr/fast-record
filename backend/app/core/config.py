@@ -11,7 +11,11 @@ class Settings(BaseSettings):
 
     # ── JWT ─────────────────────────────────────────────────────
     SECRET_KEY: str = "change-me"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    # Sesión "para siempre" (~10 años); riesgo aceptado, ver design pwa-google-login.
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 5_256_000
+
+    # ── Google Sign-In ──────────────────────────────────────────
+    GOOGLE_CLIENT_ID: str = ""
 
     # ── WhatsApp ────────────────────────────────────────────────
     WHATSAPP_VERIFY_TOKEN: str = ""

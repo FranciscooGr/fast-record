@@ -7,7 +7,6 @@
  */
 
 import { useState, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
 import {
   TrendingUp,
   TrendingDown,
@@ -98,7 +97,6 @@ const BAR_BG_COLORS = [
    Component
    ═══════════════════════════════════════════════════════════════ */
 export default function DashboardReports() {
-  const { publicId } = useParams<{ publicId: string }>();
 
   /* ── Date range state ───────────────────────────────────── */
   const [startDate, setStartDate] = useState<string | null>(null);
@@ -109,7 +107,7 @@ export default function DashboardReports() {
     setEndDate(null);
   }, []);
 
-  const { reports, isLoading, isError } = useReportsData(publicId, {
+  const { reports, isLoading, isError } = useReportsData({
     startDate,
     endDate,
   });
