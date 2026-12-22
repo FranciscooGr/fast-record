@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRight, Users } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import ErrorState from '../components/ErrorState';
-import ProfileMenu from '../components/ProfileMenu';
+import PageHero from '../components/PageHero';
 import NuevoGrupoForm from '../components/grupos/NuevoGrupoForm';
 import { revalidarListado, useGrupos, errorMessage, type Grupo } from '../hooks/useGrupos';
 import { formatMoney } from '../lib/money';
@@ -22,28 +22,15 @@ export default function Grupos() {
 
   return (
     <div className="min-h-screen bg-surface font-sans pb-nav">
-      <header
-        className="bg-cobalt px-5 pb-8 rounded-b-[2rem] relative overflow-hidden"
-        style={{ paddingTop: 'calc(1.25rem + env(safe-area-inset-top))' }}
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.12]"
-          style={{ backgroundImage: 'repeating-linear-gradient(90deg, #fff 0 1px, transparent 1px 14px)' }}
-        />
-        <div className="relative max-w-xl mx-auto">
-          <div className="flex justify-end mb-6">
-            <ProfileMenu tone="light" />
-          </div>
-          <p className="font-display text-xs font-bold uppercase tracking-wider text-white/60 mb-1">
-            Gastos compartidos
-          </p>
-          <h1 className="font-display text-5xl font-bold text-volt tracking-tight leading-none mb-6">
-            Grupos
-          </h1>
+      <PageHero tone="cobalt">
+        <h1 className="font-display text-5xl font-bold text-volt tracking-tight leading-none">Grupos</h1>
+        <p className="font-display text-xs font-bold uppercase tracking-wider text-white/60 mt-2 mb-6">
+          Gastos compartidos
+        </p>
+        <div className="mt-auto">
           <NuevoGrupoForm onCreated={handleCreated} />
         </div>
-      </header>
+      </PageHero>
 
       <main className="max-w-xl mx-auto px-5 pt-8">
         {isLoading && !data ? (

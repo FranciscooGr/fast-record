@@ -1,6 +1,6 @@
 /**
- * ProfileMenu — Ícono de perfil (arriba a la derecha) con acciones de cuenta:
- * resetear cuenta (opcional) y cerrar sesión.
+ * ProfileMenu — Círculo de perfil al lado de la navbar; abre hacia arriba las
+ * acciones de cuenta: resetear cuenta (opcional) y cerrar sesión.
  */
 
 import { useState, useCallback } from 'react';
@@ -10,25 +10,21 @@ import { logout } from '../lib/auth';
 interface ProfileMenuProps {
   /** Si se pasa, muestra la opción "Resetear cuenta". */
   onResetAccount?: () => void;
-  /** 'light' para usar sobre fondos oscuros (p. ej. hero cobalt). */
-  tone?: 'dark' | 'light';
 }
 
-export default function ProfileMenu({ onResetAccount, tone = 'dark' }: ProfileMenuProps) {
+export default function ProfileMenu({ onResetAccount }: ProfileMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback(() => setIsOpen(false), []);
 
   return (
-    <div className="relative">
+    <div className="relative flex-shrink-0">
       <button
         type="button"
         onClick={() => setIsOpen((v) => !v)}
         aria-label="Perfil"
         aria-expanded={isOpen}
-        className={`w-11 h-11 rounded-full border-2 flex items-center justify-center transition-colors active:scale-95 ${
-          tone === 'light'
-            ? 'border-white/40 text-white hover:border-white hover:bg-white hover:text-cobalt'
-            : 'border-night text-night hover:bg-night hover:text-volt'
+        className={`w-14 h-14 rounded-full border-2 border-night flex items-center justify-center shadow-[0_10px_30px_rgba(0,0,0,0.12)] transition-colors active:scale-95 ${
+          isOpen ? 'bg-night text-volt' : 'bg-white text-night hover:bg-night hover:text-volt'
         }`}
       >
         <UserRound size={20} strokeWidth={2.5} />
@@ -37,7 +33,7 @@ export default function ProfileMenu({ onResetAccount, tone = 'dark' }: ProfileMe
       {isOpen && (
         <>
           <div className="fixed inset-0 z-40" onClick={close} aria-hidden="true" />
-          <div className="absolute right-0 top-14 z-50 w-56 rounded-2xl bg-night p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.25)]">
+          <div className="absolute right-0 bottom-full mb-2 z-50 w-56 rounded-2xl bg-night p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.25)]">
             {onResetAccount && (
               <button
                 type="button"

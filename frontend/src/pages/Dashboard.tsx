@@ -3,7 +3,8 @@ import useSWR from 'swr';
 import ErrorState from '../components/ErrorState';
 import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import Navbar from '../components/Navbar';
-import ProfileMenu from '../components/ProfileMenu';
+import PageHero from '../components/PageHero';
+import FitAmount from '../components/FitAmount';
 import ConfirmDialog from '../components/grupos/ConfirmDialog';
 import SwipeToDelete from '../components/SwipeToDelete';
 import PeriodSelector, { type Periodo } from '../components/PeriodSelector';
@@ -375,52 +376,45 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-surface font-sans pb-nav">
 
-      {/* ══════ HERO (volt): perfil · período · balance · carga ══════ */}
-      <header
-        className="bg-volt px-5 pb-8 rounded-b-[2rem]"
-        style={{ paddingTop: 'calc(1.25rem + env(safe-area-inset-top))' }}
-      >
-        <div className="max-w-xl mx-auto">
-          <div className="flex justify-end mb-6">
-            <ProfileMenu onResetAccount={() => setConfirmReset(true)} />
+      {/* ══════ HERO (volt): período · balance · carga ══════ */}
+      <PageHero tone="volt">
+        {/* 1. Selector temporal unificado */}
+        <PeriodSelector
+          periodo={periodo}
+          label={getPeriodLabel(periodo, fechaReferencia)}
+          canGoNext={!isAtPresent}
+          onPeriodoChange={handlePeriodoChange}
+          onPrev={handlePrev}
+          onNext={handleNext}
+        />
+
+        {/* 2. Balance */}
+        <div className="my-auto py-6">
+          <p className="font-display text-xs font-bold uppercase tracking-wider text-night/60 mb-1 flex items-center gap-2">
+            Balance total
+            {isValidating && (
+              <span
+                className="w-3 h-3 border-2 border-night/20 border-t-night rounded-full animate-spin"
+                aria-label="Actualizando"
+              />
+            )}
+          </p>
+          <h1 className="text-night">
+            <FitAmount text={`${balance.negative ? '-' : ''}$${balance.digits}`} maxRem={3.75}>
+              {balance.negative && <span className="mr-[0.06em]">-</span>}
+              <span className="text-[0.4em] mt-[0.25em] mr-[0.08em] text-night/50">$</span>
+              <span>{balance.digits}</span>
+            </FitAmount>
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-4 mt-3 text-sm font-bold text-night">
+            <span>+{formatCurrency(ingresos_totales)}</span>
+            <span className="text-night/60">-{formatCurrency(egresos_totales)}</span>
           </div>
-
-          {/* 1. Selector temporal unificado */}
-          <PeriodSelector
-            periodo={periodo}
-            label={getPeriodLabel(periodo, fechaReferencia)}
-            canGoNext={!isAtPresent}
-            onPeriodoChange={handlePeriodoChange}
-            onPrev={handlePrev}
-            onNext={handleNext}
-          />
-
-          {/* 2. Balance */}
-          <div className="mt-8 mb-8">
-            <p className="font-display text-xs font-bold uppercase tracking-wider text-night/60 mb-1 flex items-center gap-2">
-              Balance total
-              {isValidating && (
-                <span
-                  className="w-3 h-3 border-2 border-night/20 border-t-night rounded-full animate-spin"
-                  aria-label="Actualizando"
-                />
-              )}
-            </p>
-            <h1 className="font-display font-bold text-night tracking-tight leading-none flex items-start break-all">
-              {balance.negative && <span className="text-5xl mr-1">-</span>}
-              <span className="text-2xl mt-1.5 mr-0.5 text-night/50">$</span>
-              <span className="text-6xl">{balance.digits}</span>
-            </h1>
-            <div className="flex items-center gap-4 mt-3 text-sm font-bold text-night">
-              <span>+{formatCurrency(ingresos_totales)}</span>
-              <span className="text-night/60">-{formatCurrency(egresos_totales)}</span>
-            </div>
-          </div>
-
-          {/* 3. Cargar gasto */}
-          <QuickEntryInput onCreated={fetchDashboard} />
         </div>
-      </header>
+
+        {/* 3. Cargar gasto */}
+        <QuickEntryInput onCreated={fetchDashboard} />
+      </PageHero>
 
       <main className="max-w-xl mx-auto px-5">
 
@@ -441,8 +435,8 @@ export default function Dashboard() {
                 <p className="font-display text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                   Total gastado
                 </p>
-                <p className="font-display text-4xl font-bold text-night tracking-tight leading-none mt-1">
-                  {formatCurrency(totalGastado)}
+                <p className="text-night mt-1">
+                  <FitAmount text={formatCurrency(totalGastado)} maxRem={2.25} />
                 </p>
 
                 {/* Barra apilada: una pastilla dividida por categoría */}
@@ -603,7 +597,7 @@ export default function Dashboard() {
         onCancel={() => setConfirmReset(false)}
       />
 
-      <Navbar />
+      <Navbar onResetAccount={() => setConfirmReset(true)} />
     </div>
   );
 }

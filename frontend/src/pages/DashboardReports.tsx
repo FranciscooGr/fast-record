@@ -22,7 +22,8 @@ import { useReportsData } from '../hooks/useReportsData';
 import type { CategoriaGasto } from '../hooks/useReportsData';
 import Navbar from '../components/Navbar';
 import ErrorState from '../components/ErrorState';
-import ProfileMenu from '../components/ProfileMenu';
+import PageHero from '../components/PageHero';
+import FitAmount from '../components/FitAmount';
 
 /* ═══════════════════════════════════════════════════════════════
    Utility — format numbers as local currency
@@ -40,18 +41,10 @@ function formatCurrency(val: number): string {
    ═══════════════════════════════════════════════════════════════ */
 function ReportsHero({ children }: { children?: ReactNode }) {
   return (
-    <header
-      className="bg-volt px-5 pb-8 rounded-b-[2rem]"
-      style={{ paddingTop: 'calc(1.25rem + env(safe-area-inset-top))' }}
-    >
-      <div className="max-w-xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="font-display text-2xl font-bold text-night tracking-tight">Reportes</h1>
-          <ProfileMenu />
-        </div>
-        {children}
-      </div>
-    </header>
+    <PageHero tone="volt">
+      <h1 className="font-display text-5xl font-bold text-night tracking-tight leading-none mb-6">Reportes</h1>
+      {children}
+    </PageHero>
   );
 }
 
@@ -206,17 +199,17 @@ export default function DashboardReports() {
         </div>
 
         {/* Balance neto */}
-        <div className="mt-6">
+        <div className="mt-auto pt-6">
           <p className="font-display text-xs font-bold uppercase tracking-wider text-night/60 mb-1 flex items-center gap-1.5">
             {balancePositive
               ? <TrendingUp size={14} strokeWidth={2.75} />
               : <TrendingDown size={14} strokeWidth={2.75} />}
             Balance neto
           </p>
-          <p className={`font-display text-5xl font-bold tracking-tight leading-none ${balancePositive ? 'text-night' : 'text-red-600'}`}>
-            {formatCurrency(balance_neto.balance)}
+          <p className={balancePositive ? 'text-night' : 'text-red-600'}>
+            <FitAmount text={formatCurrency(balance_neto.balance)} maxRem={3.75} />
           </p>
-          <div className="flex items-center gap-4 mt-3 text-sm font-bold text-night">
+          <div className="flex flex-wrap items-center gap-x-4 mt-3 text-sm font-bold text-night">
             <span>+{formatCurrency(balance_neto.ingresos_total)}</span>
             <span className="text-night/60">-{formatCurrency(balance_neto.egresos_total)}</span>
           </div>
@@ -249,8 +242,8 @@ export default function DashboardReports() {
               <IconDot><CalendarDays size={16} strokeWidth={2.5} /></IconDot>
             </div>
             <p className="font-display text-[11px] font-bold uppercase tracking-wider text-ink-muted">Gasto diario</p>
-            <p className="font-display text-3xl font-bold text-night tracking-tight">
-              {formatCurrency(gasto_promedio_diario.promedio)}
+            <p className="text-night">
+              <FitAmount text={formatCurrency(gasto_promedio_diario.promedio)} maxRem={2.25} />
             </p>
             <p className="text-xs text-ink-muted mt-1">
               Promedio sobre {gasto_promedio_diario.dias_periodo} días
