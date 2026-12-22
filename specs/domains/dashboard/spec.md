@@ -8,6 +8,9 @@
 
 ## Frontend (PWA)
 - Manifest + service worker: instalable; el SW cachea solo el shell, nunca `/api/*`.
+- En celular, si no está instalada, Inicio ofrece agregarla a la pantalla de inicio
+  (instalador nativo, o pasos manuales en iOS). Al cerrarlo no vuelve a aparecer solo en
+  ese dispositivo; queda "Instalar app" en el menú de perfil.
 - Sin sesión muestra el login con botón de Google; tras login guarda el JWT
   (`localStorage`) y navega a `/` (dashboard) y `/reports`.
 - Ante 401 limpia la sesión y vuelve al login. Hay botón de cerrar sesión.

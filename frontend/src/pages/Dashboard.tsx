@@ -5,12 +5,14 @@ import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import PageHero from '../components/PageHero';
 import FitAmount from '../components/FitAmount';
+import InstallSheet from '../components/InstallSheet';
 import ConfirmDialog from '../components/grupos/ConfirmDialog';
 import SwipeToDelete from '../components/SwipeToDelete';
 import PeriodSelector, { type Periodo } from '../components/PeriodSelector';
 import QuickEntryInput from '../components/QuickEntryInput';
 import { apiFetch, ApiError, WS_URL, swrFetcher } from '../lib/api';
 import { getToken, logout } from '../lib/auth';
+import { dismissInstall, useInstall } from '../lib/install';
 
 /* ═══════════════════════════════════════════════════════════════
    Types
@@ -242,6 +244,7 @@ export default function Dashboard() {
     setFechaReferencia(new Date());
   };
 
+  const { shouldOffer: offerInstall } = useInstall();
   const [confirmReset, setConfirmReset] = useState(false);
   // Borrado con "Deshacer": se oculta al instante y se borra en el servidor a los 4 s.
   const [ocultos, setOcultos] = useState<Set<number>>(new Set());
@@ -596,6 +599,8 @@ export default function Dashboard() {
         onConfirm={handleResetData}
         onCancel={() => setConfirmReset(false)}
       />
+
+      <InstallSheet open={offerInstall} onClose={dismissInstall} />
 
       <Navbar onResetAccount={() => setConfirmReset(true)} />
     </div>
