@@ -3,7 +3,7 @@ Dashboard endpoint — returns summary data filtered by date range.
 
 Access requires a Bearer JWT (``get_current_user``).
 
-Query parameters:
+Query parameters (dates are Argentine calendar days, see ``app.core.fechas``):
   - start_date (optional): ISO date string (YYYY-MM-DD). Defaults to 1st of current month.
   - end_date   (optional): ISO date string (YYYY-MM-DD). Defaults to today.
 
@@ -11,7 +11,7 @@ All queries (balance, income, expenses, recent activity, category breakdown)
 are scoped to the provided date window.
 """
 
-from datetime import date, datetime, timezone
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from sqlalchemy import select, func, literal_column
@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.deps import get_current_user, get_db, get_user_from_ws_token
 from app.api.v1.websockets import manager
+from app.core.fechas import hoy_ar, primer_dia_mes, rango_dias
 from app.core.limiter import limiter
 from app.models.movement import Movement, TipoMovimiento
 from app.models.user import User
@@ -28,8 +29,8 @@ router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
 def _default_date_range() -> tuple[date, date]:
     """Return (first day of current month, today) as the default range."""
-    today = date.today()
-    return today.replace(day=1), today
+    today = hoy_ar()
+    return primer_dia_mes(today), today
 
 
 @router.get("/summary")
@@ -49,15 +50,14 @@ async def get_dashboard_summary(
         start_date = start_date or default_start
         end_date = end_date or default_end
 
-    # Convert dates to timezone-aware datetimes for the WHERE clause
-    start_dt = datetime(start_date.year, start_date.month, start_date.day, tzinfo=timezone.utc)
-    end_dt = datetime(end_date.year, end_date.month, end_date.day, 23, 59, 59, tzinfo=timezone.utc)
+    # Argentine days as a half-open [start, end) range for the WHERE clause
+    start_dt, end_dt = rango_dias(start_date, end_date)
 
     # ── Base filter: user + date range ──────────────────────────
     base_filter = [
         Movement.usuario_id == user_id,
         Movement.fecha >= start_dt,
-        Movement.fecha <= end_dt,
+        Movement.fecha < end_dt,
     ]
 
     # ── Totals (global historical) ──────────────────────────────

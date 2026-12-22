@@ -12,6 +12,7 @@ import PeriodSelector, { type Periodo } from '../components/PeriodSelector';
 import QuickEntryInput from '../components/QuickEntryInput';
 import { apiFetch, ApiError, WS_URL, swrFetcher } from '../lib/api';
 import { getToken, logout } from '../lib/auth';
+import { hoyArDate } from '../lib/fechas';
 import { dismissInstall, useInstall } from '../lib/install';
 
 /* ═══════════════════════════════════════════════════════════════
@@ -115,6 +116,7 @@ function shiftDate(ref: Date, periodo: Periodo, direction: -1 | 1): Date {
       d.setDate(d.getDate() + direction);
       break;
     case 'month':
+      d.setDate(1); // desde un 31, setMonth se saltearía los meses más cortos
       d.setMonth(d.getMonth() + direction);
       break;
     case 'year':
@@ -158,7 +160,7 @@ const tituloMovimiento = (tx: { name: string; category: string; tipo: string }) 
 export default function Dashboard() {
   // ── Estados ──────────────────────────────────────────────────
   const [periodo, setPeriodo] = useState<Periodo>('month');
-  const [fechaReferencia, setFechaReferencia] = useState<Date>(new Date());
+  const [fechaReferencia, setFechaReferencia] = useState<Date>(hoyArDate);
 
   // ── Fetch dashboard data (SWR: cache entre navegaciones) ─────
   const [startDate, endDate] = getDateRange(periodo, fechaReferencia);
@@ -219,7 +221,7 @@ export default function Dashboard() {
 
   // ── Handlers ────────────────────────────────────────────────
   const isAtPresent = (() => {
-    const now = new Date();
+    const now = hoyArDate();
     switch (periodo) {
       case 'day':
         return toISODate(fechaReferencia) >= toISODate(now);
@@ -241,7 +243,7 @@ export default function Dashboard() {
 
   const handlePeriodoChange = (p: Periodo) => {
     setPeriodo(p);
-    setFechaReferencia(new Date());
+    setFechaReferencia(hoyArDate());
   };
 
   const { shouldOffer: offerInstall } = useInstall();

@@ -6,3 +6,14 @@ export function formatMoney(monto: number, moneda: string): string {
     return `${moneda} ${monto.toFixed(2)}`;
   }
 }
+
+const FORMATO_MONTO = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+});
+
+/** Formatea un monto personal con el formato de la app: `$40,000.00`. */
+export function formatMonto(monto: number): string {
+  return FORMATO_MONTO.format(monto);
+}

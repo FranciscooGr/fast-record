@@ -10,17 +10,16 @@ logic lives here, not in the endpoint layer.
 """
 
 import logging
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.fechas import hoy_ar, rango_dias
 from app.models.movement import Movement, TipoMovimiento
+from app.services.reporte_mensual_service import GASTO_HORMIGA_LIMITE
 
 logger = logging.getLogger(__name__)
-
-# ── Threshold for "gastos hormiga" ─────────────────────────────
-GASTO_HORMIGA_LIMITE = 5_000
 
 
 def _build_period_filter(
@@ -28,11 +27,11 @@ def _build_period_filter(
     start_dt: datetime,
     end_dt: datetime,
 ) -> list:
-    """Return a reusable list of WHERE clauses scoped to user + period."""
+    """WHERE clauses scoped to user + half-open period ``[start_dt, end_dt)``."""
     return [
         Movement.usuario_id == user_id,
         Movement.fecha >= start_dt,
-        Movement.fecha <= end_dt,
+        Movement.fecha < end_dt,
     ]
 
 
@@ -101,10 +100,15 @@ async def calcular_tasa_ahorro(
     return {"tasa_porcentaje": round(tasa, 2)}
 
 
+def _dias_periodo(start_date: date, end_date: date) -> int:
+    """Period length in days, computed from the dates (not the SQL bounds)."""
+    return max((end_date - start_date).days, 1)
+
+
 async def calcular_gasto_promedio_diario(
     user_id: int,
-    start_dt: datetime,
-    end_dt: datetime,
+    start_date: date,
+    end_date: date,
     db: AsyncSession,
 ) -> dict:
     """
@@ -112,6 +116,7 @@ async def calcular_gasto_promedio_diario(
 
     If the period spans 0 days (same-day query), we use 1 day.
     """
+    start_dt, end_dt = rango_dias(start_date, end_date)
     base = _build_period_filter(user_id, start_dt, end_dt)
 
     stmt = select(
@@ -126,7 +131,7 @@ async def calcular_gasto_promedio_diario(
     result = await db.execute(stmt)
     total_egresos = float(result.scalar_one())
 
-    dias = max((end_dt.date() - start_dt.date()).days, 1)
+    dias = _dias_periodo(start_date, end_date)
 
     return {
         "promedio": round(total_egresos / dias, 2),
@@ -263,8 +268,8 @@ async def _category_totals(
 
 async def calcular_mayor_crecimiento(
     user_id: int,
-    start_dt: datetime,
-    end_dt: datetime,
+    start_date: date,
+    end_date: date,
     db: AsyncSession,
 ) -> dict | None:
     """
@@ -283,13 +288,11 @@ async def calcular_mayor_crecimiento(
     * No data at all in either period: returns ``None``.
     """
     # ── Compute the equivalent previous period ──────────────────
-    period_days = max((end_dt.date() - start_dt.date()).days, 1)
-    prev_end_dt = start_dt - timedelta(seconds=1)
-    prev_start_dt = datetime(
-        (start_dt.date() - timedelta(days=period_days)).year,
-        (start_dt.date() - timedelta(days=period_days)).month,
-        (start_dt.date() - timedelta(days=period_days)).day,
-        tzinfo=timezone.utc,
+    period_days = _dias_periodo(start_date, end_date)
+    start_dt, end_dt = rango_dias(start_date, end_date)
+    prev_start_dt, prev_end_dt = rango_dias(
+        start_date - timedelta(days=period_days),
+        start_date - timedelta(days=1),
     )
 
     # ── Fetch category totals for both periods ──────────────────
@@ -360,21 +363,14 @@ async def generar_informe_financiero(
         Ready-to-serialise payload matching ``InformesResponse``.
     """
     # ── Resolve defaults ────────────────────────────────────────
-    today = date.today()
+    today = hoy_ar()
     if end_date is None:
         end_date = today
     if start_date is None:
         start_date = today - timedelta(days=30)
 
-    # Convert to tz-aware datetimes for the WHERE clause
-    start_dt = datetime(
-        start_date.year, start_date.month, start_date.day,
-        tzinfo=timezone.utc,
-    )
-    end_dt = datetime(
-        end_date.year, end_date.month, end_date.day,
-        23, 59, 59, tzinfo=timezone.utc,
-    )
+    # Argentine days as a half-open [start, end) range for the WHERE clause
+    start_dt, end_dt = rango_dias(start_date, end_date)
 
     # ── Run calculations ────────────────────────────────────────
     balance = await calcular_balance_neto(user_id, start_dt, end_dt, db)
@@ -384,7 +380,7 @@ async def generar_informe_financiero(
     )
 
     gasto_diario = await calcular_gasto_promedio_diario(
-        user_id, start_dt, end_dt, db,
+        user_id, start_date, end_date, db,
     )
 
     top_cats = await calcular_top_categorias(
@@ -397,7 +393,7 @@ async def generar_informe_financiero(
     )
 
     crecimiento = await calcular_mayor_crecimiento(
-        user_id, start_dt, end_dt, db,
+        user_id, start_date, end_date, db,
     )
 
     logger.info(

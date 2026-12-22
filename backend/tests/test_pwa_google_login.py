@@ -166,6 +166,7 @@ async def test_google_login_existing_email_different_sub(tag, cleanup):
 PROTECTED = [
     ("GET", "/api/v1/dashboard/summary", None),
     ("GET", "/api/v1/users/me/reports", None),
+    ("GET", "/api/v1/users/me/reports/monthly", None),
     ("POST", "/api/v1/movimientos", {"texto": "café 2000"}),
     ("PUT", "/api/v1/movimientos/1", {"monto": 10}),
     ("DELETE", "/api/v1/movimientos/1", None),
